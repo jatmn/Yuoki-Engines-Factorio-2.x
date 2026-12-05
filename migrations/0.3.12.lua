@@ -1,4 +1,4 @@
 -- Reset recipes
-for _, force in pairs(game.forces) do
-  force.reset_recipes()
+for _, player in pairs(game.players) do
+  player.force.reset_recipes()
 end
