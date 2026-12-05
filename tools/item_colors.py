@@ -49,6 +49,15 @@ def read_png(path):
     channels = CHANNELS[color_type]
     step = channels * depth // 8
     stride = width * step
+    transparent_key = None
+    if color_type == 0 and transparency:
+        if len(transparency) != 2:
+            raise ValueError(f'{path}: invalid grayscale tRNS length {len(transparency)}')
+        transparent_key = struct.unpack('>H', transparency)
+    elif color_type == 2 and transparency:
+        if len(transparency) != 6:
+            raise ValueError(f'{path}: invalid RGB tRNS length {len(transparency)}')
+        transparent_key = struct.unpack('>HHH', transparency)
     raw = zlib.decompress(idat)
     rows, previous, pos = [], bytearray(stride), 0
     for _ in range(height):
@@ -75,11 +84,26 @@ def read_png(path):
             if color_type == 6:
                 row.append(tuple(values))
             elif color_type == 2:
-                row.append((*values, 1.0))
+                alpha = 1.0
+                if transparent_key is not None:
+                    samples = tuple(
+                        line[x * step + k]
+                        if depth == 8
+                        else int.from_bytes(line[x * step + k * 2:x * step + k * 2 + 2], 'big')
+                        for k in range(3)
+                    )
+                    if samples == transparent_key:
+                        alpha = 0.0
+                row.append((*values, alpha))
             elif color_type == 4:
                 row.append((values[0], values[0], values[0], values[1]))
             elif color_type == 0:
-                row.append((values[0], values[0], values[0], 1.0))
+                alpha = 1.0
+                if transparent_key is not None:
+                    sample = line[x * step] if depth == 8 else int.from_bytes(line[x * step:x * step + 2], 'big')
+                    if sample == transparent_key[0]:
+                        alpha = 0.0
+                row.append((values[0], values[0], values[0], alpha))
             else:
                 index = line[x]
                 alpha = transparency[index] / 255 if index < len(transparency) else 1.0
