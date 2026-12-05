@@ -17,13 +17,6 @@ local OPPOSITE_DIR = {
   [defines.direction.west] = defines.direction.east,
 }
 
-local DIR_OFFSET = {
-  [defines.direction.north] = { x = 0, y = -1 },
-  [defines.direction.east] = { x = 1, y = 0 },
-  [defines.direction.south] = { x = 0, y = 1 },
-  [defines.direction.west] = { x = -1, y = 0 },
-}
-
 local CARDINAL_DIRS = {
   defines.direction.north,
   defines.direction.east,
@@ -31,31 +24,10 @@ local CARDINAL_DIRS = {
   defines.direction.west,
 }
 
-local BELT_TYPES = {
-  "transport-belt",
-  "underground-belt",
-  "splitter",
-  "loader",
-  "loader-1x1",
-  "linked-belt",
-}
-
 local function set_loader_state(entity, loader_type, direction)
   entity.loader_type = loader_type
   entity.direction = direction
   entity.update_connections()
-end
-
-local function find_belt_at(surface, pos, dir)
-  local off = DIR_OFFSET[dir]
-  if not off then
-    return nil
-  end
-  local entities = surface.find_entities_filtered({
-    position = { x = pos.x + off.x, y = pos.y + off.y },
-    type = BELT_TYPES,
-  })
-  return entities[1]
 end
 
 local function snap_transport_tube_loader(entity)
@@ -69,8 +41,12 @@ local function snap_transport_tube_loader(entity)
     return
   end
 
-  local surface = entity.surface
-  local pos = entity.position
+  if entity.loader_container then
+    local neighbours = entity.belt_neighbours
+    if #(orig_type == "input" and neighbours.inputs or neighbours.outputs) > 0 then
+      return
+    end
+  end
 
   local probe_order = { orig_dir, OPPOSITE_DIR[orig_dir] }
   for _, d in ipairs(CARDINAL_DIRS) do
@@ -79,43 +55,29 @@ local function snap_transport_tube_loader(entity)
     end
   end
 
-  local container_dir = nil
   local fallback_dir = nil
-  for _, d in ipairs(probe_order) do
-    set_loader_state(entity, "input", d)
-    if entity.loader_container then
-      if not fallback_dir then
-        fallback_dir = d
-      end
-      if find_belt_at(surface, pos, OPPOSITE_DIR[d]) then
-        container_dir = d
-        break
-      end
-    end
-  end
-  container_dir = container_dir or fallback_dir
-
-  if not container_dir then
-    set_loader_state(entity, orig_type, orig_dir)
-    return
-  end
-
-  local belt_dir = OPPOSITE_DIR[container_dir]
-  local belt = find_belt_at(surface, pos, belt_dir)
-  if belt and belt.valid then
-    if belt.direction == container_dir then
-      set_loader_state(entity, "input", container_dir)
-      return
-    elseif belt.direction == belt_dir then
-      set_loader_state(entity, "output", belt_dir)
-      return
-    end
-  end
-
-  if orig_dir == belt_dir then
-    set_loader_state(entity, "output", belt_dir)
-  else
+  for _, container_dir in ipairs(probe_order) do
     set_loader_state(entity, "input", container_dir)
+    if entity.loader_container then
+      fallback_dir = fallback_dir or container_dir
+      if #entity.belt_neighbours.inputs > 0 then
+        return
+      end
+
+      -- An output loader can feed a perpendicular belt from the side.
+      set_loader_state(entity, "output", OPPOSITE_DIR[container_dir])
+      if entity.loader_container and #entity.belt_neighbours.outputs > 0 then
+        return
+      end
+    end
+  end
+
+  if not fallback_dir then
+    set_loader_state(entity, orig_type, orig_dir)
+  elseif orig_dir == OPPOSITE_DIR[fallback_dir] then
+    set_loader_state(entity, "output", orig_dir)
+  else
+    set_loader_state(entity, "input", fallback_dir)
   end
 end
 
