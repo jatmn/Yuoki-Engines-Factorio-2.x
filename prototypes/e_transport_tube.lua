@@ -446,7 +446,7 @@ data:extend({
     allow_container_interaction = true,
     allow_rail_interaction = true,
     respect_insert_limits = true,
-    structure_render_layer = "object",
+    structure_render_layer = "lower-object",
     structure = {
       direction_in = {
         sheet = {
@@ -490,7 +490,7 @@ data:extend({
     allow_container_interaction = true,
     allow_rail_interaction = true,
     respect_insert_limits = true,
-    structure_render_layer = "object",
+    structure_render_layer = "lower-object",
     structure = {
       direction_in = {
         sheet = {
