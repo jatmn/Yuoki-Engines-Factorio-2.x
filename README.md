@@ -12,7 +12,7 @@ See the [official download page](https://factorio.com/download) for the current 
 
 ## Compatibility verification
 
-Checked against the [Factorio 2.1.21 API](https://lua-api.factorio.com/2.1.21/) and the official 2.1.21 headless engine, using Yuoki 1.3.0. Fresh map creation, save loading, a 600-tick simulation, and prototype data generation pass in these configurations:
+Historically checked during the initial 2.1 port against the [Factorio 2.1.21 API](https://lua-api.factorio.com/2.1.21/) and the official 2.1.21 headless engine using Yuoki 1.3.0 (before the minimum Yuoki dependency was raised to 1.3.3 for parent locale coverage; headless verification has not been re-run against Yuoki 1.3.3). Fresh map creation, save loading, a 600-tick simulation, and prototype data generation passed in these configurations:
 
 | Configuration (all include Yuoki and Engines) | Result |
 | --- | --- |
