@@ -31,7 +31,7 @@ def read_png(path):
     data = path.read_bytes()
     if data[:8] != b'\x89PNG\r\n\x1a\n':
         raise ValueError(f'{path}: not a PNG')
-    pos, idat, palette, transparency = 8, b'', None, b''
+    pos, idat, palette, transparency = 8, b'', None, None
     while pos < len(data):
         (length,) = struct.unpack('>I', data[pos:pos + 4])
         kind, body = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + length]
@@ -44,20 +44,29 @@ def read_png(path):
             transparency = body
         elif kind == b'IDAT':
             idat += body
-    if interlace or depth not in (8, 16) or color_type not in CHANNELS:
+    if interlace or depth not in (8, 16) or color_type not in CHANNELS or (color_type == 3 and depth != 8):
         raise ValueError(f'{path}: unsupported PNG (depth {depth}, color type {color_type}, interlace {interlace})')
+    if color_type == 3 and not palette:
+        raise ValueError(f'{path}: indexed PNG missing PLTE chunk')
+    sample_max = (1 << depth) - 1
     channels = CHANNELS[color_type]
     step = channels * depth // 8
     stride = width * step
     transparent_key = None
-    if color_type == 0 and transparency:
-        if len(transparency) != 2:
-            raise ValueError(f'{path}: invalid grayscale tRNS length {len(transparency)}')
-        transparent_key = struct.unpack('>H', transparency)
-    elif color_type == 2 and transparency:
-        if len(transparency) != 6:
-            raise ValueError(f'{path}: invalid RGB tRNS length {len(transparency)}')
-        transparent_key = struct.unpack('>HHH', transparency)
+    if transparency is not None:
+        if color_type == 0:
+            if len(transparency) != 2:
+                raise ValueError(f'{path}: invalid grayscale tRNS length {len(transparency)}')
+            transparent_key = (struct.unpack('>H', transparency)[0] & sample_max,)
+        elif color_type == 2:
+            if len(transparency) != 6:
+                raise ValueError(f'{path}: invalid RGB tRNS length {len(transparency)}')
+            transparent_key = tuple(v & sample_max for v in struct.unpack('>HHH', transparency))
+        elif color_type == 3:
+            if not 1 <= len(transparency) <= len(palette):
+                raise ValueError(f'{path}: invalid indexed tRNS length {len(transparency)}')
+        else:
+            raise ValueError(f'{path}: unexpected tRNS chunk for color type {color_type}')
     raw = zlib.decompress(idat)
     rows, previous, pos = [], bytearray(stride), 0
     for _ in range(height):
@@ -80,34 +89,26 @@ def read_png(path):
         previous = line
         row = []
         for x in range(width):
-            values = [line[x * step + k * depth // 8] / 255 for k in range(channels)]
+            if color_type == 3:
+                index = line[x]
+                alpha = transparency[index] / 255 if transparency is not None and index < len(transparency) else 1.0
+                row.append((*(c / 255 for c in palette[index]), alpha))
+                continue
+            samples = tuple(
+                line[x * step + k]
+                if depth == 8
+                else int.from_bytes(line[x * step + k * 2:x * step + k * 2 + 2], 'big')
+                for k in range(channels)
+            )
+            values = [sample / sample_max for sample in samples]
             if color_type == 6:
                 row.append(tuple(values))
             elif color_type == 2:
-                alpha = 1.0
-                if transparent_key is not None:
-                    samples = tuple(
-                        line[x * step + k]
-                        if depth == 8
-                        else int.from_bytes(line[x * step + k * 2:x * step + k * 2 + 2], 'big')
-                        for k in range(3)
-                    )
-                    if samples == transparent_key:
-                        alpha = 0.0
-                row.append((*values, alpha))
+                row.append((*values, 0.0 if samples == transparent_key else 1.0))
             elif color_type == 4:
                 row.append((values[0], values[0], values[0], values[1]))
-            elif color_type == 0:
-                alpha = 1.0
-                if transparent_key is not None:
-                    sample = line[x * step] if depth == 8 else int.from_bytes(line[x * step:x * step + 2], 'big')
-                    if sample == transparent_key[0]:
-                        alpha = 0.0
-                row.append((values[0], values[0], values[0], alpha))
             else:
-                index = line[x]
-                alpha = transparency[index] / 255 if index < len(transparency) else 1.0
-                row.append((*(c / 255 for c in palette[index]), alpha))
+                row.append((values[0], values[0], values[0], 0.0 if samples == transparent_key else 1.0))
         rows.append(row)
     return rows
 
@@ -172,6 +173,8 @@ def render(colors):
         '      items = {',
     ]
     for name in sorted(colors):
+        if not name or any(ord(ch) < 32 or ord(ch) == 127 or ch in '\\"' for ch in name):
+            raise ValueError(f'Unsafe item name for Lua table key: {name!r}')
         r, g, b = colors[name]
         lines.append(f'        ["{name}"] = {{ r = {r:.2f}, g = {g:.2f}, b = {b:.2f} }},')
     lines += ['      },', '    },', '  },', '})', '']
@@ -189,6 +192,8 @@ def main():
         color = icon_color(prototype)
         if color:
             colors[name] = color
+    if not colors:
+        raise SystemExit(f'No {MOD} item colors found in dumps; refusing to write an empty table')
     OUTPUT.write_text(render(colors))
     print(f'Wrote {len(colors)} item colors to {OUTPUT.relative_to(ROOT)}')
 
