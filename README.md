@@ -1,6 +1,6 @@
 # Yuoki Industries - Engines (Addon)
 
-This branch targets **Factorio 2.1**. The current Engines version is declared in [info.json](info.json). It requires Factorio **2.1.20 or newer** and **Yuoki Industries 1.3.0 or newer**. This branch does not target Factorio 2.0.
+This branch targets **Factorio 2.1**. The current Engines version is declared in [info.json](info.json). It requires Factorio **2.1.20 or newer** and **Yuoki Industries 1.3.3 or newer**. This branch does not target Factorio 2.0.
 
 ## Installation
 
