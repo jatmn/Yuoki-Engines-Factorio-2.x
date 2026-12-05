@@ -348,6 +348,26 @@ data:extend({
     order = "b5",
     subgroup = "yie_tubes",
   },
+  {
+    type = "recipe",
+    name = "ye_tranport_tube_orange_loader",
+    categories = { "crafting" },
+    enabled = true,
+    energy_required = 5.00,
+    ingredients = {
+      { type = "item", name = "ye_tranport_tube_orange_splitter", amount = 1.0 },
+      { type = "item", name = "ye_tranport_tube_orange", amount = 2.0 },
+      { type = "item", name = "fast-inserter", amount = 2.0 },
+    },
+    results = {
+      { type = "item", name = "ye_tranport_tube_orange_loader", amount = 1.0 },
+    },
+    main_product = "ye_tranport_tube_orange_loader",
+    icon = "__yi_engines__/graphics/icons/orange_loader_icon.png",
+    icon_size = 64,
+    order = "b7",
+    subgroup = "yie_tubes",
+  },
 
   --ID:310
 
@@ -415,6 +435,28 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/green_splitter_icon.png",
     icon_size = 32,
     order = "b6",
+    subgroup = "yie_tubes",
+  },
+  {
+    type = "recipe",
+    name = "ye_tranport_tube_green_loader",
+    categories = { "crafting" },
+    enabled = true,
+    energy_required = 5.00,
+    ingredients = {
+      { type = "item", name = "ye_tranport_tube_orange_loader", amount = 1.0 },
+      { type = "item", name = "ye_buechsenblech", amount = 4.0 },
+      { type = "item", name = "y-emotor-s", amount = 4.0 },
+      { type = "item", name = "y-bluegear", amount = 4.0 },
+      { type = "item", name = "bulk-inserter", amount = 2.0 },
+    },
+    results = {
+      { type = "item", name = "ye_tranport_tube_green_loader", amount = 1.0 },
+    },
+    main_product = "ye_tranport_tube_green_loader",
+    icon = "__yi_engines__/graphics/icons/green_loader_icon.png",
+    icon_size = 64,
+    order = "b8",
     subgroup = "yie_tubes",
   },
 
