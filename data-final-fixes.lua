@@ -1,3 +1,11 @@
+-- The placeable Miniloader (Redux) entity is an inserter with a separate internal loader.
+local miniloader = mods["miniloader-redux"] and data.raw.inserter["hps__ml-miniloader"]
+if miniloader and miniloader.fast_replaceable_group and miniloader.fast_replaceable_group ~= "" then
+  local loaders = data.raw["loader-1x1"]
+  loaders["ye_tranport_tube_orange_loader"].fast_replaceable_group = miniloader.fast_replaceable_group
+  loaders["ye_tranport_tube_green_loader"].fast_replaceable_group = miniloader.fast_replaceable_group
+end
+
 local j_fatmice_overhaul = settings.startup["j_fatmice_behaviour"].value
 if j_fatmice_overhaul == true then
   local recipe = data.raw.recipe["y-rmvpol"]
