@@ -30,3 +30,6 @@ require("prototypes.e_wandler")
 require("prototypes.ye_intermediates_list")
 
 require("prototypes.j_airfilters") --- JATMN Airfilters
+
+-- Each item's color, read from its icon, for mods that color things by item.
+require("prototypes.ye_item_colors")
