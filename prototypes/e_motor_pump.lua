@@ -15,8 +15,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 1,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.north, position = { 0.5, -0.5 } },
         },
@@ -80,7 +78,6 @@ data:extend({
     crafting_categories = { "yrcat-mf1c" },
     crafting_speed = 1,
 
-    module_specification = { module_slots = 0 },
     allowed_effects = { "speed", "pollution" },
 
     energy_source = {
@@ -109,8 +106,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 1,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.north, position = { 0, -1 } },
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 1 } },
@@ -183,7 +178,6 @@ data:extend({
     crafting_categories = { "yrcat_motor" },
     crafting_speed = 1,
 
-    module_specification = { module_slots = 0 },
     allowed_effects = { "speed", "pollution" },
 
     energy_source = {
@@ -204,7 +198,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/pump-icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "y-mwater-pump" },
+    minable = { mining_time = 0.5, result = "y-mwater-pump" },
     max_health = 250,
     corpse = "medium-remnants",
     --resistances = {{type = "physical",percent = 60},},
@@ -212,8 +206,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 1,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.east, position = { 0.5, 0.5 } },
         },
@@ -221,8 +213,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -0.5, -0.5 } },
         },
@@ -304,7 +294,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/e-motor-m_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_wpump_m" },
+    minable = { mining_time = 0.5, result = "ye_wpump_m" },
     max_health = 250,
     corpse = "medium-remnants",
     --resistances = {{type = "physical",percent = 60},},
@@ -312,8 +302,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 2,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.east, position = { 1, 0 } },
           { flow_direction = "output", direction = defines.direction.west, position = { -1, 0 } },
@@ -323,8 +311,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 2,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 0, -1 } },
         },

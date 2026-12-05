@@ -44,12 +44,6 @@ mftrans_w = function()
       width = 40,
       height = 40,
     },
-    straight_horizontal_single = {
-      filename = "__yi_engines__/graphics/entity/shaft-pipe/pipe-straight-horizontal-single.png",
-      priority = "extra-high",
-      width = 40,
-      height = 40,
-    },
     straight_horizontal_window = {
       filename = "__yi_engines__/graphics/entity/shaft-pipe/pipe-straight-horizontal-single.png",
       priority = "extra-high",
@@ -162,39 +156,27 @@ mftrans_w = function()
       filename = "__base__/graphics/entity/pipe/fluid-flow-low-temperature.png",
       priority = "extra-high",
       width = 160,
-      height = 20,
+      height = 18,
     },
     middle_temperature_flow = {
       filename = "__base__/graphics/entity/pipe/fluid-flow-medium-temperature.png",
       priority = "extra-high",
       width = 160,
-      height = 20,
+      height = 18,
     },
     high_temperature_flow = {
       filename = "__base__/graphics/entity/pipe/fluid-flow-high-temperature.png",
       priority = "extra-high",
       width = 160,
-      height = 20,
+      height = 18,
     },
     gas_flow = {
       filename = "__base__/graphics/entity/pipe/steam.png",
       priority = "extra-high",
       line_length = 10,
-      width = 24,
-      height = 15,
+      width = 48,
+      height = 30,
       frame_count = 60,
-      axially_symmetrical = false,
-      direction_count = 1,
-      hr_version = {
-        filename = "__base__/graphics/entity/pipe/hr-steam.png",
-        priority = "extra-high",
-        line_length = 10,
-        width = 48,
-        height = 30,
-        frame_count = 60,
-        axially_symmetrical = false,
-        direction_count = 1,
-      },
     },
     straight_vertical_single_visualization = make_visualization(0),
     straight_vertical_visualization = make_visualization(5),
@@ -251,12 +233,6 @@ mftrans_red = function()
     },
     straight_vertical_window = {
       filename = "__yi_engines__/graphics/entity/shaft-pipe/pipe-r.png",
-      priority = "extra-high",
-      width = 40,
-      height = 40,
-    },
-    straight_horizontal_single = {
-      filename = "__yi_engines__/graphics/entity/shaft-pipe/pipe-straight-horizontal-single-r.png",
       priority = "extra-high",
       width = 40,
       height = 40,
@@ -373,39 +349,27 @@ mftrans_red = function()
       filename = "__base__/graphics/entity/pipe/fluid-flow-low-temperature.png",
       priority = "extra-high",
       width = 160,
-      height = 20,
+      height = 18,
     },
     middle_temperature_flow = {
       filename = "__base__/graphics/entity/pipe/fluid-flow-medium-temperature.png",
       priority = "extra-high",
       width = 160,
-      height = 20,
+      height = 18,
     },
     high_temperature_flow = {
       filename = "__base__/graphics/entity/pipe/fluid-flow-high-temperature.png",
       priority = "extra-high",
       width = 160,
-      height = 20,
+      height = 18,
     },
     gas_flow = {
       filename = "__base__/graphics/entity/pipe/steam.png",
       priority = "extra-high",
       line_length = 10,
-      width = 24,
-      height = 15,
+      width = 48,
+      height = 30,
       frame_count = 60,
-      axially_symmetrical = false,
-      direction_count = 1,
-      hr_version = {
-        filename = "__base__/graphics/entity/pipe/hr-steam.png",
-        priority = "extra-high",
-        line_length = 10,
-        width = 48,
-        height = 30,
-        frame_count = 60,
-        axially_symmetrical = false,
-        direction_count = 1,
-      },
     },
     straight_vertical_single_visualization = make_visualization(0),
     straight_vertical_visualization = make_visualization(5),
@@ -461,7 +425,6 @@ data:extend({
     fast_replaceable_group = "pipe",
     fluid_box = {
       volume = 200,
-      base_area = 0.75,
       pipe_connections = {
         { direction = defines.direction.north, position = { 0, 0 }, hide_connection_info = true },
         { direction = defines.direction.east, position = { 0, 0 }, hide_connection_info = true },
@@ -488,7 +451,6 @@ data:extend({
     fast_replaceable_group = "pipe",
     fluid_box = {
       volume = 200,
-      base_area = 0.75,
       pipe_connections = {
         { direction = defines.direction.north, position = { 0, 0 }, hide_connection_info = true },
         { direction = defines.direction.east, position = { 0, 0 }, hide_connection_info = true },
@@ -515,7 +477,6 @@ data:extend({
     fast_replaceable_group = "pipe",
     fluid_box = {
       volume = 200,
-      base_area = 0.75,
       --pipe_covers = pipecoverspictures(),
       pipe_connections = {
         { direction = defines.direction.north, position = { 0, 0 }, hide_connection_info = true },
@@ -527,13 +488,6 @@ data:extend({
           hide_connection_info = true,
         },
       },
-    },
-    underground_sprite = {
-      filename = "__core__/graphics/arrows/underground-lines.png",
-      priority = "high",
-      width = 64,
-      height = 64,
-      scale = 0.5,
     },
     pictures = {
       north = {
@@ -645,7 +599,6 @@ data:extend({
     fast_replaceable_group = "pipe",
     fluid_box = {
       volume = 200,
-      base_area = 0.75,
       --pipe_covers = pipecoverspictures(),
       pipe_connections = {
         { direction = defines.direction.north, position = { 0, 0 }, hide_connection_info = true },
@@ -657,13 +610,6 @@ data:extend({
           hide_connection_info = true,
         },
       },
-    },
-    underground_sprite = {
-      filename = "__core__/graphics/arrows/underground-lines.png",
-      priority = "high",
-      width = 64,
-      height = 64,
-      scale = 0.5,
     },
     pictures = {
       north = {

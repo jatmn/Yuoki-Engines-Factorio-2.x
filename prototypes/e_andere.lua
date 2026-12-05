@@ -6,7 +6,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/energy2/air-heater-icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "y-electric-air-heater" },
+    minable = { mining_time = 0.1, result = "y-electric-air-heater" },
     max_health = 350,
     corpse = "medium-remnants",
     --resistances = {{type = "physical",percent = 60},},
@@ -14,8 +14,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 150,
-        base_level = 0,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.south, position = { 0, 1 } },
         },
@@ -23,8 +21,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 2,
-        base_level = 0,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.east, position = { 1, 0 } },
           { flow_direction = "input", direction = defines.direction.west, position = { -1, 0 } },
@@ -34,13 +30,6 @@ data:extend({
     collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
     fast_replaceable_group = "assembling-machine",
-    picture = {
-      filename = "__yi_engines__/graphics/entity/energy2/air-heater.png",
-      width = 130,
-      height = 128,
-      shift = { 0.825, 0.0 },
-    },
-
     graphics_set = {
       animation = {
         layers = {
@@ -77,7 +66,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/science_gen_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "yie_science_blue_gen" },
+    minable = { mining_time = 0.1, result = "yie_science_blue_gen" },
     max_health = 500,
     corpse = "medium-remnants",
     collision_box = { { -1.3, -1.3 }, { 1.3, 1.3 } },
@@ -159,7 +148,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/trade_node_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "ye_trade_node" },
+    minable = { mining_time = 0.1, result = "ye_trade_node" },
     max_health = 500,
     corpse = "medium-remnants",
     collision_box = { { -0.7, -0.7 }, { 0.7, 0.7 } },
@@ -200,7 +189,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/canning-icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "ye_canmachine" },
+    minable = { mining_time = 0.1, result = "ye_canmachine" },
     max_health = 550,
     corpse = "medium-remnants",
     fluid_boxes = {
@@ -208,8 +197,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.south, position = { 1, 1 } },
         },
@@ -217,8 +204,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.south, position = { 0, 1 } },
         },
@@ -226,8 +211,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 5,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.east, position = { 1, 0 } },
         },

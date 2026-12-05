@@ -7,7 +7,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/farm-icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_farm" },
+    minable = { mining_time = 0.5, result = "ye_farm" },
     max_health = 250,
     corpse = "medium-remnants",
     fluid_boxes = {
@@ -15,8 +15,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 2, -1.9 } },
         },
@@ -24,8 +22,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.south, position = { -2, 2 } },
         },
@@ -114,7 +110,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/cage_empty_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_meatfarm" },
+    minable = { mining_time = 0.5, result = "ye_meatfarm" },
     max_health = 250,
     corpse = "medium-remnants",
     fluid_boxes = {
@@ -122,8 +118,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 5,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 1, 2 } },
         },
@@ -131,8 +125,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 5,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { -1, 2 } },
         },
@@ -140,8 +132,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 1, -2 } },
         },
@@ -149,8 +139,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -1, -2 } },
         },
@@ -240,7 +228,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/pool_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_pool" },
+    minable = { mining_time = 0.5, result = "ye_pool" },
     max_health = 250,
     corpse = "medium-remnants",
     fluid_boxes = {
@@ -248,8 +236,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -1, -2 } },
         },
@@ -257,8 +243,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 5,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.north, position = { 1, -2 } },
         },
@@ -266,8 +250,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.south, position = { 0, 2 } },
         },
@@ -361,7 +343,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/icemaker_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_icemaker" },
+    minable = { mining_time = 0.5, result = "ye_icemaker" },
     max_health = 450,
     corpse = "medium-remnants",
     fluid_boxes = {
@@ -369,8 +351,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -1, -1 } },
         },
@@ -378,8 +358,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 1, -1 } },
         },
@@ -387,8 +365,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.south, position = { -1, 1 } },
         },
@@ -435,7 +411,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/yie_smoker_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_smoker" },
+    minable = { mining_time = 0.5, result = "ye_smoker" },
     max_health = 250,
     corpse = "big-remnants",
     resistances = { { type = "physical", percent = 60 } },
@@ -485,7 +461,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/dna_splicer_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_dnasplicer" },
+    minable = { mining_time = 0.5, result = "ye_dnasplicer" },
     max_health = 250,
     corpse = "big-remnants",
     resistances = { { type = "physical", percent = 60 } },
@@ -497,8 +473,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 0, -1 } },
         },
@@ -506,8 +480,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.east, position = { 1, 0 } },
         },
@@ -515,8 +487,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 5,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 1 } },
         },

@@ -7,15 +7,13 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/heater55_icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "ye_overheater" },
+    minable = { mining_time = 0.5, result = "ye_overheater" },
     max_health = 150,
     corpse = "medium-remnants",
     fluid_boxes = {
       {
         volume = 200,
         production_type = "input",
-        base_area = 3,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 0, -2 } },
         },
@@ -23,8 +21,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 48,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.west, position = { -2, 0 } },
           --{type="output", position = { -3, 1}},
@@ -138,8 +134,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 3,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -1, -3 } },
           --{type="input", position = { -2, -4}},
@@ -154,8 +148,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 3,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 3 } },
         },
@@ -164,8 +156,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 3,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.east, position = { 3, 2 } },
           { flow_direction = "output", direction = defines.direction.west, position = { -3, 2 } },
@@ -263,9 +253,6 @@ data:extend({
     maximum_temperature = 400,
     fluid_box = {
       volume = 200,
-      base_area = 3,
-      height = 2,
-      base_level = -1,
       pipe_connections = {
         { flow_direction = "input-output", direction = defines.direction.south, position = { 0, 3.0 } },
         { flow_direction = "input-output", direction = defines.direction.south, position = { 1, 3.0 } },
@@ -326,9 +313,6 @@ data:extend({
     maximum_temperature = 1000,
     fluid_box = {
       volume = 200,
-      base_area = 3,
-      height = 2,
-      base_level = -1,
       pipe_connections = {
         { flow_direction = "input-output", direction = defines.direction.south, position = { 0, 3.1 } },
         { flow_direction = "input-output", direction = defines.direction.east, position = { 3, 0 } },

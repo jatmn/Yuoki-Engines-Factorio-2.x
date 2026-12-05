@@ -23,7 +23,6 @@ files["prototypes/**"].read_globals = data_reads
 
 -- Existing shared exports are limited to their defining files.
 files["prototypes/e_pipes.lua"].globals = {"mftrans_w", "mftrans_red"}
-files["prototypes/e_transport_tube.lua"].globals = {"belt_reader_gfx"}
 
 files["migrations/**"].globals = {"game", "storage"}
 files["migrations/**"].read_globals = {"script", "remote", "prototypes"}

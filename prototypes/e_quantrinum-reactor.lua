@@ -7,7 +7,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/energy2/qr-icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "y-quantrinum-reactor" },
+    minable = { mining_time = 0.5, result = "y-quantrinum-reactor" },
     max_health = 250,
     corpse = "big-remnants",
     resistances = { { type = "physical", percent = 60 } },
@@ -15,8 +15,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 100,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 2 } },
           { flow_direction = "output", direction = defines.direction.north, position = { 0, -2 } },

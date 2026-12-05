@@ -17,9 +17,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 10,
-        height = 2,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.south, position = { -1, 2 } },
           { flow_direction = "input", direction = defines.direction.south, position = { 0, 2 } },
@@ -30,8 +27,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 5,
-        height = 2,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.north, position = { -1, -2 } },
           { flow_direction = "output", direction = defines.direction.north, position = { 0, -2 } },
@@ -83,7 +78,6 @@ data:extend({
         },
       },
     },
-    module_specification = { module_slots = 0 },
     allowed_effects = { "pollution" },
   },
 
@@ -103,7 +97,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/gear-5.png",
     order = "rb-3",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -122,7 +115,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/gear-3.png",
     order = "rb-2",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -141,7 +133,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/gear-2.png",
     order = "rb-1",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 })
