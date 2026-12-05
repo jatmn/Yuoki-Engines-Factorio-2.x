@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Rebuilt Vacumatic Transport Tube (orange) and Peter T.'s Transport V-Tube (green) belt sprite sheets to the Factorio 2.x 20-row high-res format (128x128 @ scale 0.5) with seamless straight/corner alignment, matching start/end caps, realigned East/West splitters with structure_patch layering, and matching orange underground belt animation speed.

@@ -3,22 +3,20 @@ local meld = require("meld")
 
 local ye_tranport_tube_orange_animation_set = {
   animation_set = {
-
     filename = "__yi_engines__/graphics/entity/ye_transport_orange_v2.png",
     priority = "extra-high",
-    width = 40,
-    height = 40,
+    size = 128,
+    scale = 0.5,
     frame_count = 16,
     direction_count = 20,
   },
 }
 local ye_transport_green_animation_set = {
   animation_set = {
-
     filename = "__yi_engines__/graphics/entity/ye_transport_green_v2.png",
     priority = "extra-high",
-    width = 40,
-    height = 40,
+    size = 128,
+    scale = 0.5,
     frame_count = 16,
     direction_count = 20,
   },
@@ -176,7 +174,7 @@ data:extend({
     resistances = { { type = "physical", percent = 60 } },
     collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
     selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-    animation_speed_coefficient = 16,
+    animation_speed_coefficient = 8,
     fast_replaceable_group = "transport-belt",
     next_upgrade = "ye_tranport_tube_green_underground",
     speed = 0.041664,
@@ -289,7 +287,7 @@ data:extend({
         priority = "extra-high",
         width = 128,
         height = 128,
-        shift = { 0, 0 },
+        shift = { 0, 0.125 },
       },
       east = {
         filename = "__yi_engines__/graphics/entity/orange_splitter0001.png",
@@ -307,10 +305,32 @@ data:extend({
         priority = "extra-high",
         width = 128,
         height = 128,
-        shift = { 0, 0 },
+        shift = { 0, 0.0625 },
       },
       west = {
         filename = "__yi_engines__/graphics/entity/orange_splitter0003.png",
+        frame_count = 1,
+        line_length = 1,
+        priority = "extra-high",
+        width = 128,
+        height = 128,
+        shift = { 0, 0 },
+      },
+    },
+    structure_patch = {
+      north = util.empty_sprite(),
+      east = {
+        filename = "__yi_engines__/graphics/entity/orange_splitter0001_patch.png",
+        frame_count = 1,
+        line_length = 1,
+        priority = "extra-high",
+        width = 128,
+        height = 128,
+        shift = { 0, 0 },
+      },
+      south = util.empty_sprite(),
+      west = {
+        filename = "__yi_engines__/graphics/entity/orange_splitter0003_patch.png",
         frame_count = 1,
         line_length = 1,
         priority = "extra-high",
@@ -347,7 +367,7 @@ data:extend({
         priority = "extra-high",
         width = 128,
         height = 128,
-        shift = { 0, 0 },
+        shift = { 0, 0.125 },
       },
       east = {
         filename = "__yi_engines__/graphics/entity/green_splitter0001.png",
@@ -365,10 +385,32 @@ data:extend({
         priority = "extra-high",
         width = 128,
         height = 128,
-        shift = { 0, 0 },
+        shift = { 0, 0.0625 },
       },
       west = {
         filename = "__yi_engines__/graphics/entity/green_splitter0003.png",
+        frame_count = 1,
+        line_length = 1,
+        priority = "extra-high",
+        width = 128,
+        height = 128,
+        shift = { 0, 0 },
+      },
+    },
+    structure_patch = {
+      north = util.empty_sprite(),
+      east = {
+        filename = "__yi_engines__/graphics/entity/green_splitter0001_patch.png",
+        frame_count = 1,
+        line_length = 1,
+        priority = "extra-high",
+        width = 128,
+        height = 128,
+        shift = { 0, 0 },
+      },
+      south = util.empty_sprite(),
+      west = {
+        filename = "__yi_engines__/graphics/entity/green_splitter0003_patch.png",
         frame_count = 1,
         line_length = 1,
         priority = "extra-high",
