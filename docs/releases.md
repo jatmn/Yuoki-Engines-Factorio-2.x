@@ -42,7 +42,7 @@ Download the release asset **`yi_engines_1.3.1.zip`** (or the corresponding late
 version) and copy it unchanged into Factorio's mods directory. GitHub's automatic
 **Source code** archives are not the installable asset. The mod currently requires
 Factorio **2.1.20 or later in the 2.1 series**, as declared in `info.json`.
-Engines also requires the separately installed parent mod **Yuoki 1.3.0 or later**.
+Engines also requires the separately installed parent mod **Yuoki 1.3.3 or later**.
 The Engines ZIP does not bundle Yuoki. Existing incompatible mods listed in
 `info.json` still cannot be enabled alongside Engines.
 
