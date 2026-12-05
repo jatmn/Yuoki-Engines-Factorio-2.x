@@ -9,7 +9,6 @@ data:extend({
     name = "yi_engines",
     icon_size = 64,
     icon = "__yi_engines__/graphics/yi-engines-icon.png",
-    inventory_order = "y",
     order = "yi-e1",
   },
   --YI-Agronomie
@@ -18,7 +17,6 @@ data:extend({
     name = "yie_harvest",
     icon_size = 64,
     icon = "__yi_engines__/graphics/yi_engines_harvest.png",
-    inventory_order = "y",
     order = "yi-e2",
   },
 

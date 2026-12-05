@@ -16,7 +16,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/mf-1.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -36,7 +35,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/steam.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -56,28 +54,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/steam.png",
     order = "0",
-    group = "yi_engines",
-    subgroup = "yie-fluids",
-  },
-
-  -- gearbox transmission without lubricant
-  {
-    type = "recipe",
-    name = "y-mf2b",
-    categories = { "yrcat-mf2" }, -- gearbox
-    enabled = true,
-    energy_required = 0.50,
-    ingredients = {
-      { type = "fluid", name = "y-mechanical-force", amount = 1.6, minimum_temperature = 100 },
-      { type = "fluid", name = "water", amount = 50 },
-    },
-    results = {
-      { type = "fluid", name = "y-mechanical-force", amount = 1.4, temperature = 215 },
-    },
-    icon_size = 32,
-    icon = "__yi_engines__/graphics/gears_br.png",
-    order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -98,7 +74,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/mf-1.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -119,7 +94,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/mf-3.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -139,7 +113,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_xtra.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -159,7 +132,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_xtra.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -179,28 +151,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_xtra.png",
     order = "0",
-    group = "yi_engines",
-    subgroup = "yie-fluids",
-  },
-
-  -- gearbox transmission with lubricant
-  {
-    type = "recipe",
-    name = "y-mf2a",
-    categories = { "yrcat-mf2" }, -- gearbox
-    enabled = true,
-    energy_required = 0.25,
-    ingredients = {
-      { type = "fluid", name = "y-mechanical-force", amount = 2.6, minimum_temperature = 100 },
-      { type = "fluid", name = "lubricant", amount = 0.1 },
-    },
-    results = {
-      { type = "fluid", name = "y-mechanical-force", amount = 2.5, temperature = 250 },
-    },
-    icon_size = 32,
-    icon = "__yi_engines__/graphics/gears_br.png",
-    order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -259,7 +209,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_basic.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -279,7 +228,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_wet.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -297,7 +245,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_basic.png",
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -319,7 +266,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_wet.png",
     order = "1",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -341,7 +287,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_wet.png",
     order = "2",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -362,7 +307,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gear_wet.png",
     order = "3",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -385,7 +329,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gears2-lub.png",
     order = "4",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -406,7 +349,6 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/gears2-lub.png",
     order = "5",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -428,7 +370,6 @@ data:extend({
     icon = "__yi_engines__/graphics/mf-1.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 })

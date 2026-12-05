@@ -23,7 +23,7 @@ Historically checked during the initial 2.1 port against the [Factorio 2.1.21 AP
 
 The port updates recipe and fuel categories, factory module inventories and assembler pictures, generator pictures, and shaft connection overlays. It preserves the existing 1000-degree steam production used by Rheinsberg and the turbine recipes.
 
-Headless checks do not verify rendered graphics, migration of an existing 2.0 save, complete production-chain balance, or third-party mod combinations. Legacy unused-prototype-field warnings remain; successful loading does not establish that every older field still has an effect.
+Headless checks do not verify rendered graphics, migration of an existing 2.0 save, complete production-chain balance, or third-party mod combinations. Active prototypes have since been audited against the [Factorio 2.1.26 API](https://lua-api.factorio.com/2.1.26/) to remove silently-ignored legacy prototype fields and shadowed duplicate recipe definitions while preserving `base >= 2.1.20` compatibility.
 
 Contributor checks and CI: [CONTRIBUTING.md](CONTRIBUTING.md) and
 [development guide](docs/development.md).

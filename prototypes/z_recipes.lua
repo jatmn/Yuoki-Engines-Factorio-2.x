@@ -22,7 +22,6 @@ if j_fatmice_overhaul == true then
       enabled = true,
       icon_size = 32,
       icon = "__yi_engines__/graphics/entity/j_filter_clean.png",
-      group = "yi_engines",
       subgroup = "yie-processed",
       --category = "yrcat-eg4",
     },
@@ -46,7 +45,6 @@ if j_fatmice_overhaul == true then
       icon = "__yi_engines__/graphics/entity/j_filter_dirty.png",
       subgroup = "yie-processed",
       categories = { "yrcat-eg4" },
-      group = "yi_engines",
     },
 
     -- How to clean a filter, in a Washer!
@@ -69,7 +67,6 @@ if j_fatmice_overhaul == true then
       icon = "__yi_engines__/graphics/entity/j_filter_clean.png",
       subgroup = "yie-processed",
       categories = { "yuoki-archaeology-wash" },
-      group = "yi_engines",
     },
   })
 end
@@ -95,7 +92,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/mf_heater_icon.png",
     icon_size = 64,
     order = "m3",
-    group = "yi_engines",
     subgroup = "yie-engines",
   },
 
@@ -119,7 +115,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/turbine_70_icon.png",
     icon_size = 32,
     order = "2",
-    group = "yi_engines",
     subgroup = "yie_machinery",
   },
 
@@ -140,7 +135,6 @@ data:extend({
     icon = "__Yuoki__/graphics/icons/pure-iron-n.png",
     icon_size = 64,
     order = "C",
-    group = "yie_harvest",
     subgroup = "yie-processed",
   },
 
@@ -159,28 +153,6 @@ data:extend({
     icon = "__yi_engines__/graphics/gear_basic.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
-    subgroup = "yie-fluids",
-  },
-
-  --ID:330
-  {
-    type = "recipe",
-    name = "y_mpump_mf",
-    categories = { "yrcat_pump_2" }, -- Medium Pump
-    enabled = true,
-    energy_required = 1.00,
-    ingredients = {
-      { type = "fluid", name = "water", amount = 1200.0 },
-    },
-    results = {
-      { type = "fluid", name = "y-mechanical-force", amount = 2.0 },
-    },
-    main_product = "y-mechanical-force",
-    icon = "__yi_engines__/graphics/mf-1.png",
-    icon_size = 32,
-    order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -201,7 +173,6 @@ data:extend({
     icon = "__yi_engines__/graphics/water-clean2.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -225,7 +196,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/pump3x3_icon.png",
     icon_size = 32,
     order = "t2",
-    group = "yi_engines",
     subgroup = "yie_machinery",
   },
 
@@ -249,7 +219,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/e-motor-m_icon.png",
     icon_size = 32,
     order = "m2",
-    group = "yi_engines",
     subgroup = "yie-engines",
   },
 
@@ -272,7 +241,6 @@ data:extend({
     icon = "__yi_engines__/graphics/slurry.png",
     icon_size = 32,
     order = "x",
-    group = "yie_harvest",
     subgroup = "yie_fish",
   },
 
@@ -293,7 +261,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/sealing_import.png",
     icon_size = 32,
     order = "a10",
-    group = "yi_engines",
     subgroup = "yie_engines_import_a",
   },
 
@@ -314,7 +281,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/blech_blue_import.png",
     icon_size = 32,
     order = "a1",
-    group = "yi_engines",
     subgroup = "yie_engines_import_a",
   },
 
@@ -336,7 +302,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ubo_icon.png",
     icon_size = 32,
     order = "b3",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
   --ID:307
@@ -359,7 +324,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ye_transport_orange_icon.png",
     icon_size = 32,
     order = "b1",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -382,7 +346,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/orange_splitter_icon.png",
     icon_size = 32,
     order = "b5",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -405,7 +368,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ubg_icon.png",
     icon_size = 32,
     order = "b4",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -429,7 +391,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ye_transport_green_icon.png",
     icon_size = 32,
     order = "b2",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -454,7 +415,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/green_splitter_icon.png",
     icon_size = 32,
     order = "b6",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -476,7 +436,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/export_buechse_weiss.png",
     icon_size = 32,
     order = "f2",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -498,7 +457,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/export_buechse_rosa.png",
     icon_size = 32,
     order = "f2",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -520,7 +478,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/export_buechse_fleisch.png",
     icon_size = 32,
     order = "f3",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -542,7 +499,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/export_buechse_gelb.png",
     icon_size = 32,
     order = "f2",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -564,7 +520,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/export_buechse_blau.png",
     icon_size = 32,
     order = "f1",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -588,7 +543,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/yie_smoker_icon.png",
     icon_size = 32,
     order = "5",
-    group = "yi_engines",
     subgroup = "yie_agromachinery",
   },
 
@@ -610,7 +564,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dry_meat.png",
     icon_size = 32,
     order = "d14",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts_crafted",
   },
 
@@ -632,7 +585,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/smoked_fisch_2.png",
     icon_size = 32,
     order = "d13",
-    group = "yi_engines",
     subgroup = "yie_agroproducts_crafted",
   },
 
@@ -657,7 +609,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/animal_3.png",
     icon_size = 32,
     order = "fa3",
-    group = "yie_harvest",
     subgroup = "yie_animals",
   },
 
@@ -680,7 +631,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/futtermittel_white.png",
     icon_size = 32,
     order = "f4",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts_crafted",
   },
 
@@ -703,7 +653,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/futtermittel_rose.png",
     icon_size = 32,
     order = "f3",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts_crafted",
   },
 
@@ -724,7 +673,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_fish_3_imp.png",
     icon_size = 32,
     order = "f2",
-    group = "yie_harvest",
     subgroup = "yie_trades_import_line1",
   },
 
@@ -745,7 +693,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_fish_1_imp.png",
     icon_size = 32,
     order = "f1",
-    group = "yie_harvest",
     subgroup = "yie_trades_import_line1",
   },
 
@@ -767,7 +714,6 @@ data:extend({
     icon = "__yi_engines__/graphics/blood.png",
     icon_size = 32,
     order = "a3",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -792,7 +738,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/buechse_weiss.png",
     icon_size = 32,
     order = "e5",
-    group = "yie_harvest",
     subgroup = "yie_agro_package_l2",
   },
 
@@ -816,7 +761,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/buechse_rosa.png",
     icon_size = 32,
     order = "e4",
-    group = "yie_harvest",
     subgroup = "yie_agro_package_l2",
   },
 
@@ -840,7 +784,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/buechse_fleisch.png",
     icon_size = 32,
     order = "e3",
-    group = "yie_harvest",
     subgroup = "yie_agro_package_l2",
   },
 
@@ -864,7 +807,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/buechse_gelb.png",
     icon_size = 32,
     order = "e2",
-    group = "yie_harvest",
     subgroup = "yie_agro_package_l2",
   },
 
@@ -887,7 +829,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/fisch_2.png",
     icon_size = 32,
     order = "d12",
-    group = "yie_harvest",
     subgroup = "yie_fish",
   },
 
@@ -910,7 +851,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/fisch_1.png",
     icon_size = 32,
     order = "d11",
-    group = "yie_harvest",
     subgroup = "yie_fish",
   },
 
@@ -934,7 +874,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/buechse_blau.png",
     icon_size = 32,
     order = "e1",
-    group = "yie_harvest",
     subgroup = "yie_agro_package_l2",
   },
 
@@ -956,7 +895,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/blech_blue.png",
     icon_size = 32,
     order = "c2",
-    group = "yi_engines",
     subgroup = "yie-processed",
   },
 
@@ -978,7 +916,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/buechse_leer.png",
     icon_size = 32,
     order = "s4",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts_packages",
   },
 
@@ -1000,7 +937,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ice_container_red_export.png",
     icon_size = 32,
     order = "exp10",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -1022,7 +958,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ice_container_red.png",
     icon_size = 32,
     order = "d10",
-    group = "yie_harvest",
     subgroup = "yie_agro_package_l2",
   },
 
@@ -1047,7 +982,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ematrix_rot_32.png",
     icon_size = 32,
     order = "d10",
-    group = "yie_harvest",
     subgroup = "yie_fish",
   },
 
@@ -1068,7 +1002,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_fish_2_imp.png",
     icon_size = 32,
     order = "imp1",
-    group = "yie_harvest",
     subgroup = "yie_trades_import_line1",
   },
 
@@ -1090,7 +1023,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ice_container_lachs_export.png",
     icon_size = 32,
     order = "exp09",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -1114,7 +1046,6 @@ data:extend({
     icon = "__base__/graphics/icons/fish.png",
     icon_size = 64,
     order = "1",
-    group = "yie_harvest",
     subgroup = "yie_fish",
   },
 
@@ -1136,7 +1067,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ice_container_lachs.png",
     icon_size = 32,
     order = "a9",
-    group = "yie_harvest",
     subgroup = "yie_agro_package_l2",
   },
 
@@ -1158,7 +1088,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/pool_icon.png",
     icon_size = 32,
     order = "d4",
-    group = "yie_harvest",
     subgroup = "yie_agromachinery",
   },
 
@@ -1177,7 +1106,6 @@ data:extend({
     icon = "__base__/graphics/icons/wood.png",
     icon_size = 64,
     order = "1",
-    group = "yuoki-energy",
     subgroup = "y_ultimate_products",
   },
 
@@ -1200,7 +1128,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_plant_4.png",
     icon_size = 32,
     order = "p3",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -1224,7 +1151,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/carni.png",
     icon_size = 32,
     order = "a15",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -1246,7 +1172,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_carni.png",
     icon_size = 32,
     order = "d9",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1268,7 +1193,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_carni_retrade.png",
     icon_size = 32,
     order = "exp08",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -1292,7 +1216,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/wh_plateq32.png",
     icon_size = 32,
     order = "v4",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -1313,7 +1236,6 @@ data:extend({
     icon = "__yi_engines__/graphics/canister.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "y-parts",
   },
 
@@ -1336,7 +1258,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_cells_trade.png",
     icon_size = 32,
     order = "exp07",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -1358,7 +1279,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_om_trade.png",
     icon_size = 32,
     order = "exp06",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -1381,7 +1301,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_verotin_trade.png",
     icon_size = 32,
     order = "exp05",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -1403,7 +1322,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package-omtrinit-trade.png",
     icon_size = 32,
     order = "exp04",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -1426,7 +1344,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_substrat_trade.png",
     icon_size = 32,
     order = "exp03",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -1450,7 +1367,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_plant_2.png",
     icon_size = 32,
     order = "p2",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -1475,7 +1391,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/icemaker_icon.png",
     icon_size = 32,
     order = "f1",
-    group = "yi_engines",
     subgroup = "yie_machinery2",
   },
 
@@ -1497,7 +1412,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ice_container_empty.png",
     icon_size = 32,
     order = "s2",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts_packages",
   },
 
@@ -1520,7 +1434,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_cells.png",
     icon_size = 32,
     order = "d8",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1542,7 +1455,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_verotin.png",
     icon_size = 32,
     order = "d6",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1564,7 +1476,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package-omtrinit.png",
     icon_size = 32,
     order = "d5",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1588,7 +1499,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_om.png",
     icon_size = 32,
     order = "d7",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1612,7 +1522,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_substrat.png",
     icon_size = 32,
     order = "d4",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1636,7 +1545,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_cooked_meat.png",
     icon_size = 32,
     order = "d2",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1660,7 +1568,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_raw_meat.png",
     icon_size = 32,
     order = "d1",
-    group = "yi_engines",
     subgroup = "yie_agro_package",
   },
 
@@ -1682,7 +1589,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_empty.png",
     icon_size = 32,
     order = "s1",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts_packages",
   },
 
@@ -1705,7 +1611,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ice_container_filled.png",
     icon_size = 32,
     order = "s3",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts_packages",
   },
 
@@ -1732,7 +1637,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/animal_4.png",
     icon_size = 32,
     order = "fa4",
-    group = "yie_harvest",
     subgroup = "yie_animals",
   },
 
@@ -1758,7 +1662,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_meat_4.png",
     icon_size = 32,
     order = "g3",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -1782,7 +1685,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_plant_1.png",
     icon_size = 32,
     order = "p1",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -1805,7 +1707,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_plant_3.png",
     icon_size = 32,
     order = "p2",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -1828,7 +1729,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/substrat_32.png",
     icon_size = 32,
     order = "a14",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -1854,7 +1754,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/animal_3.png",
     icon_size = 32,
     order = "fa3",
-    group = "yie_harvest",
     subgroup = "yie_animals",
   },
 
@@ -1881,7 +1780,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/animal_2.png",
     icon_size = 32,
     order = "fa2",
-    group = "yie_harvest",
     subgroup = "yie_animals",
   },
 
@@ -1904,7 +1802,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_meat_3.png",
     icon_size = 32,
     order = "g2",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -1927,7 +1824,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_meat_2.png",
     icon_size = 32,
     order = "g1",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -1951,7 +1847,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/dna_splicer_icon.png",
     icon_size = 32,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie_agromachinery",
   },
 
@@ -1975,7 +1870,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/factory_var_1_icon.png",
     icon_size = 32,
     order = "as-a",
-    group = "yi_engines",
     subgroup = "yie_machinery2",
   },
 
@@ -1999,7 +1893,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/factory_var_3_icon.png",
     icon_size = 32,
     order = "as-c",
-    group = "yi_engines",
     subgroup = "yie_machinery2",
   },
 
@@ -2023,7 +1916,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/factory_var_2_icon.png",
     icon_size = 32,
     order = "as-b",
-    group = "yi_engines",
     subgroup = "yie_machinery2",
   },
 
@@ -2045,7 +1937,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_uc_e.png",
     icon_size = 32,
     order = "f85",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2064,7 +1955,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/tech02_32.png",
     icon_size = 32,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie-parts",
   },
 
@@ -2087,7 +1977,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/science_gen_icon.png",
     icon_size = 32,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie_machinery2",
   },
 
@@ -2110,7 +1999,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/uni-k_zer_32.png",
     icon_size = 32,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie-parts",
   },
 
@@ -2135,7 +2023,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/energy2/qr-icon.png",
     icon_size = 32,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie-engines",
   },
 
@@ -2157,7 +2044,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/blechrolle_grau.png",
     icon_size = 32,
     order = "c1",
-    group = "yi_engines",
     subgroup = "yie-processed",
   },
 
@@ -2179,7 +2065,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_petrol_e.png",
     icon_size = 32,
     order = "f84",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2201,7 +2086,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_co_e.png",
     icon_size = 32,
     order = "f81",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2223,7 +2107,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_ho_e.png",
     icon_size = 32,
     order = "f82",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2245,7 +2128,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_sa_e.png",
     icon_size = 32,
     order = "f83",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2267,7 +2149,6 @@ data:extend({
     icon = "__Yuoki__/graphics/icons/sawdust_32.png",
     icon_size = 64,
     order = "4",
-    group = "yuoki_liquids",
     subgroup = "y_refine_raws",
   },
 
@@ -2288,7 +2169,6 @@ data:extend({
     icon = "__Yuoki__/graphics/icons/sawdust_32.png",
     icon_size = 64,
     order = "2",
-    group = "yuoki_liquids",
     subgroup = "y_refine_raws",
   },
 
@@ -2309,7 +2189,6 @@ data:extend({
     icon = "__Yuoki__/graphics/icons/sawdust_32.png",
     icon_size = 64,
     order = "1",
-    group = "yuoki_liquids",
     subgroup = "y_refine_raws",
   },
 
@@ -2332,7 +2211,6 @@ data:extend({
     icon = "__yi_engines__/graphics/steam-low.png",
     icon_size = 32,
     order = "a1",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -2353,7 +2231,6 @@ data:extend({
     icon = "__yi_engines__/graphics/cooked_meat.png",
     icon_size = 32,
     order = "p07",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -2374,7 +2251,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_cooked_meat_trade.png",
     icon_size = 32,
     order = "t01",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -2396,7 +2272,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/package_raw_meat_trade.png",
     icon_size = 32,
     order = "t00",
-    group = "yie_harvest",
     subgroup = "yie_trades_line1",
   },
 
@@ -2418,7 +2293,6 @@ data:extend({
     icon = "__Yuoki__/graphics/icons/obs/h2o_c_icon.png",
     icon_size = 64,
     order = "c04",
-    group = "yuoki_liquids",
     subgroup = "y-fluid",
   },
 
@@ -2439,7 +2313,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/ice_container_blood_trade.png",
     icon_size = 32,
     order = "exp8",
-    group = "yie_harvest",
     subgroup = "yie_trades_line2",
   },
 
@@ -2462,7 +2335,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/icon_sugarcane_ws.png",
     icon_size = 32,
     order = "a14",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -2485,7 +2357,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/icon_corn_ws.png",
     icon_size = 32,
     order = "a11",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -2510,7 +2381,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_meat_1.png",
     icon_size = 32,
     order = "p06",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -2536,7 +2406,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/animal_1.png",
     icon_size = 32,
     order = "fa1",
-    group = "yie_harvest",
     subgroup = "yie_animals",
   },
 
@@ -2559,7 +2428,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/dna_meat_1.png",
     icon_size = 32,
     order = "p05",
-    group = "yie_harvest",
     subgroup = "yie_dnaline",
   },
 
@@ -2582,7 +2450,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/cage_empty_icon.png",
     icon_size = 32,
     order = "mf2",
-    group = "yie_harvest",
     subgroup = "yie_agromachinery",
   },
 
@@ -2608,7 +2475,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_red_f.png",
     icon_size = 32,
     order = "f07",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2630,7 +2496,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_red_e.png",
     icon_size = 32,
     order = "f61",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2652,7 +2517,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_dg_e.png",
     icon_size = 32,
     order = "f51",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2674,7 +2538,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_mf_e.png",
     icon_size = 32,
     order = "f41",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2696,7 +2559,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_lub_e.png",
     icon_size = 32,
     order = "f41",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2718,7 +2580,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_veg_e.png",
     icon_size = 32,
     order = "f21",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2740,7 +2601,6 @@ data:extend({
     icon = "__yi_engines__/graphics/can_eth_e.png",
     icon_size = 32,
     order = "f11",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2763,7 +2623,6 @@ data:extend({
     icon = "__yi_engines__/graphics/sealing.png",
     icon_size = 32,
     order = "f00",
-    group = "yi_engines",
     subgroup = "yie-parts",
   },
 
@@ -2786,7 +2645,6 @@ data:extend({
     icon = "__yi_engines__/graphics/canning-icon.png",
     icon_size = 32,
     order = "0",
-    group = "yuoki_liquids",
     subgroup = "y_refine_machinery",
   },
 
@@ -2809,7 +2667,6 @@ data:extend({
     icon = "__yi_engines__/graphics/canister.png",
     icon_size = 32,
     order = "f01",
-    group = "yi_engines",
     subgroup = "yie_fluid_handle",
   },
 
@@ -2832,7 +2689,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/energy2/hngen-o-icon.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie_machinery",
   },
 
@@ -2854,7 +2710,6 @@ data:extend({
     icon = "__Yuoki__/graphics/icons/sawdust_32.png",
     icon_size = 64,
     order = "p04",
-    group = "yuoki_liquids",
     subgroup = "y_refine_raws",
   },
 
@@ -2876,7 +2731,6 @@ data:extend({
     icon = "__base__/graphics/icons/wood.png",
     icon_size = 64,
     order = "p05",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -2898,7 +2752,6 @@ data:extend({
     icon = "__yi_engines__/graphics/sugar.png",
     icon_size = 32,
     order = "p03",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -2921,7 +2774,6 @@ data:extend({
     icon = "__yi_engines__/graphics/biomixed.png",
     icon_size = 32,
     order = "p02",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -2944,7 +2796,6 @@ data:extend({
     icon = "__yi_engines__/graphics/sugar-seed.png",
     icon_size = 32,
     order = "a03",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -2968,7 +2819,6 @@ data:extend({
     icon = "__yi_engines__/graphics/cellulose.png",
     icon_size = 32,
     order = "p01",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -2990,7 +2840,6 @@ data:extend({
     icon = "__yi_engines__/graphics/sugarcane.png",
     icon_size = 32,
     order = "a13",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -3016,30 +2865,7 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/rheinsberg-icon.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie_machinery",
-  },
-
-  --ID:36 steam to mechanical power
-  {
-    type = "recipe",
-    name = "ye_steam2mf",
-    categories = { "yrcat_turbine" }, -- steam to mechanical power
-    enabled = true,
-    energy_required = 1.20,
-    ingredients = {
-      { type = "fluid", name = "ye_steam", amount = 480.0 },
-    },
-    results = {
-      { type = "fluid", name = "y-mechanical-force", amount = 24.0 },
-      { type = "fluid", name = "water", amount = 40.0 },
-    },
-    main_product = "y-mechanical-force",
-    icon = "__yi_engines__/graphics/mf-1.png",
-    icon_size = 32,
-    order = "0",
-    group = "yi_engines",
-    subgroup = "yie-fluids",
   },
 
   --ID:35 Steam-Turbine
@@ -3060,7 +2886,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/energy2/turbine_icon.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-engines",
   },
 
@@ -3082,51 +2907,7 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/heater55_icon.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie_machinery",
-  },
-
-  --ID:33 make steam - needs lua-code
-  {
-    type = "recipe",
-    name = "ye_makesteam",
-    categories = { "yrcat-heater" }, -- overheater for steam
-    enabled = true,
-    energy_required = 1.00,
-    ingredients = {
-      { type = "fluid", name = "water", amount = 20.0 },
-    },
-    results = {
-      { type = "fluid", name = "ye_steam", amount = 240.0 },
-    },
-    main_product = "ye_steam",
-    icon = "__yi_engines__/graphics/steam.png",
-    icon_size = 32,
-    order = "0",
-    group = "yi_engines",
-    subgroup = "yie-fluids",
-  },
-
-  --ID:32 gearbox transmission without lubricant
-  {
-    type = "recipe",
-    name = "y-mf2b",
-    categories = { "yrcat-mf2" }, -- gearbox
-    enabled = true,
-    energy_required = 0.50,
-    ingredients = {
-      { type = "fluid", name = "y-mechanical-force", amount = 1.6 },
-      { type = "fluid", name = "water", amount = 5.0 },
-    },
-    results = {
-      { type = "fluid", name = "y-mechanical-force", amount = 1.4 },
-    },
-    main_product = "y-mechanical-force",
-    icon = "__yi_engines__/graphics/gears_br.png",
-    icon_size = 32,
-    order = "0",
-    group = "yi_engines",
-    subgroup = "yie-fluids",
   },
 
   --ID:31 water-pump
@@ -3146,7 +2927,6 @@ data:extend({
     icon = "__yi_engines__/graphics/water-clean2.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -3165,7 +2945,6 @@ data:extend({
     icon = "__yi_engines__/graphics/gear_basic.png",
     icon_size = 32,
     order = "0",
-    group = "yi_engines",
     subgroup = "yie-fluids",
   },
 
@@ -3189,7 +2968,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/e-motor-icon.png",
     icon_size = 32,
     order = "m1",
-    group = "yi_engines",
     subgroup = "yie-engines",
   },
 
@@ -3212,7 +2990,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/fce-icon.png",
     icon_size = 32,
     order = "a",
-    group = "yuoki-energy",
     subgroup = "y-parts",
   },
 
@@ -3236,7 +3013,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/energy2/air-heater-icon.png",
     icon_size = 32,
     order = "d",
-    group = "yi_engines",
     subgroup = "yie_machinery",
   },
 
@@ -3257,7 +3033,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/shaft-pipe/shaft-icon.png",
     icon_size = 32,
     order = "1a",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -3278,7 +3053,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/shaft-pipe/shaft-r-icon.png",
     icon_size = 32,
     order = "1c",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -3299,7 +3073,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/shaft-pipe/shaft-ground-icon.png",
     icon_size = 32,
     order = "1b",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -3321,7 +3094,6 @@ data:extend({
     icon = "__yi_engines__/graphics/corn-icon.png",
     icon_size = 32,
     order = "a10",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -3343,7 +3115,6 @@ data:extend({
     icon = "__yi_engines__/graphics/lubricant.png",
     icon_size = 32,
     order = "a2",
-    group = "yie_harvest",
     subgroup = "yie_agroproducts",
   },
 
@@ -3364,7 +3135,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/shaft-pipe/shaft-ground-r-icon.png",
     icon_size = 32,
     order = "1d",
-    group = "yi_engines",
     subgroup = "yie_tubes",
   },
 
@@ -3386,7 +3156,6 @@ data:extend({
     icon = "__yi_engines__/graphics/seed-icon.png",
     icon_size = 32,
     order = "a01",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -3408,7 +3177,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/icon_iseed.png",
     icon_size = 32,
     order = "a00",
-    group = "yie_harvest",
     subgroup = "yie_farming",
   },
 
@@ -3429,7 +3197,6 @@ data:extend({
     icon = "__yi_engines__/graphics/caseing-icon.png",
     icon_size = 32,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie-parts",
   },
 
@@ -3452,7 +3219,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/farm-icon.png",
     icon_size = 32,
     order = "mf1",
-    group = "yie_harvest",
     subgroup = "yie_agromachinery",
   },
 
@@ -3474,7 +3240,6 @@ data:extend({
     icon = "__yi_engines__/graphics/icons/kalkstein_32.png",
     icon_size = 32,
     order = "a1",
-    group = "yi_engines",
     subgroup = "yie-processed",
   },
 
@@ -3496,7 +3261,6 @@ data:extend({
     icon = "__yi_engines__/graphics/winding-icon.png",
     icon_size = 32,
     order = "i1",
-    group = "yi_engines",
     subgroup = "yie-parts",
   },
 
@@ -3518,7 +3282,6 @@ data:extend({
     icon = "__yi_engines__/graphics/quantrinum-32.png",
     icon_size = 32,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie-parts",
   },
 
@@ -3540,7 +3303,6 @@ data:extend({
     icon = "__yi_engines__/graphics/entity/pump-icon.png",
     icon_size = 32,
     order = "t1",
-    group = "yi_engines",
     subgroup = "yie_machinery",
   },
 })

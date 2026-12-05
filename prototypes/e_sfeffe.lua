@@ -16,8 +16,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 2,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 1 } },
         },
@@ -25,8 +23,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 20,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 1, -1 } },
         },
@@ -34,8 +30,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 20,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -1, -1 } },
         },
@@ -133,8 +127,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 3,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 1 } },
         },
@@ -142,8 +134,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 30,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 0, -1 } },
         },
@@ -151,8 +141,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 30,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -1, -1 } },
         },
@@ -160,8 +148,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 30,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 1, -1 } },
         },
@@ -244,11 +230,9 @@ data:extend({
     name = "ye_gasmotor",
     icon_size = 64,
     icon = "__yi_engines__/graphics/entity/energy2/gasmotor64_icon.png",
-    group = "yi_engines",
     subgroup = "yie-parts",
     order = "gfe",
     stack_size = 20,
-    default_request_amount = 5,
     place_result = "ye_gasmotor",
   },
   -- Gas-Motor
@@ -266,8 +250,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 3,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 1 } },
         },
@@ -275,8 +257,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 30,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 0, -1 } },
         },
@@ -284,8 +264,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 30,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { -1, -1 } },
         },
@@ -293,8 +271,6 @@ data:extend({
       {
         volume = 200,
         production_type = "input",
-        base_area = 30,
-        base_level = -1,
         pipe_connections = {
           { flow_direction = "input", direction = defines.direction.north, position = { 1, -1 } },
         },
@@ -381,7 +357,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/entity/energy2/ast-icon.png",
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.5, result = "y-1stirling-engine" },
+    minable = { mining_time = 0.5, result = "y-1stirling-engine" },
     max_health = 150,
     corpse = "small-remnants",
     resistances = { { type = "physical", percent = 60 } },
@@ -389,8 +365,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 5,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.south, position = { 0.5, 0.5 } },
         },
@@ -432,7 +406,6 @@ data:extend({
     energy_usage = "300kW",
     ingredient_count = 1,
     order = "a",
-    group = "yi_engines",
     subgroup = "yie-engines",
   },
 })

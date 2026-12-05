@@ -42,8 +42,6 @@ data:extend({
       {
         volume = 200,
         production_type = "output",
-        base_area = 2,
-        base_level = 1,
         pipe_connections = {
           { flow_direction = "output", direction = defines.direction.north, position = { 0, -2 } },
           { flow_direction = "output", direction = defines.direction.south, position = { 0, 2 } },
@@ -115,13 +113,11 @@ data:extend({
     crafting_categories = { "yrcat_mfheatmotor_m" },
     crafting_speed = 1,
 
-    module_specification = { module_slots = 0 },
     allowed_effects = { "pollution" },
 
     energy_source = {
       type = "electric",
       usage_priority = "secondary-input",
-      emissions = 0,
     },
     energy_usage = "6MW",
     ingredient_count = 1,

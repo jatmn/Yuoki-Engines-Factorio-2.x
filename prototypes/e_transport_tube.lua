@@ -24,66 +24,65 @@ local ye_transport_green_animation_set = {
   },
 }
 
-belt_reader_gfx = -- not local
-  {
-    belt_reader = {
-      {
-        sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-top", {
-          priority = "low",
-          scale = 0.5,
-          frame_count = 4,
-          direction_count = 4,
-        }),
-        render_layer = "object",
-      },
-      {
-        sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-base", {
-          priority = "low",
-          scale = 0.5,
-          frame_count = 4,
-          direction_count = 4,
-        }),
-        render_layer = "transport-belt-reader",
-      },
-      {
-        sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-middle", {
-          priority = "low",
-          scale = 0.5,
-          frame_count = 4,
-          direction_count = 4,
-        }),
-        render_layer = "floor-mechanics",
-      },
-      {
-        sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-under-middle", {
-          priority = "low",
-          scale = 0.5,
-          frame_count = 4,
-          direction_count = 4,
-        }),
-        render_layer = "transport-belt-endings",
-      },
-      {
-        sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-bottom", {
-          priority = "low",
-          scale = 0.5,
-          frame_count = 4,
-          direction_count = 4,
-        }),
-        render_layer = "floor",
-      },
-      {
-        sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-shadow", {
-          priority = "low",
-          scale = 0.5,
-          frame_count = 4,
-          direction_count = 4,
-        }),
-        render_layer = "floor",
-      },
-      -- More belt reader layers (with possibly different render layer) should go here
+local belt_reader_gfx = {
+  belt_reader = {
+    {
+      sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-top", {
+        priority = "low",
+        scale = 0.5,
+        frame_count = 4,
+        direction_count = 4,
+      }),
+      render_layer = "object",
     },
-  }
+    {
+      sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-base", {
+        priority = "low",
+        scale = 0.5,
+        frame_count = 4,
+        direction_count = 4,
+      }),
+      render_layer = "transport-belt-reader",
+    },
+    {
+      sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-middle", {
+        priority = "low",
+        scale = 0.5,
+        frame_count = 4,
+        direction_count = 4,
+      }),
+      render_layer = "floor-mechanics",
+    },
+    {
+      sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-under-middle", {
+        priority = "low",
+        scale = 0.5,
+        frame_count = 4,
+        direction_count = 4,
+      }),
+      render_layer = "transport-belt-endings",
+    },
+    {
+      sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-bottom", {
+        priority = "low",
+        scale = 0.5,
+        frame_count = 4,
+        direction_count = 4,
+      }),
+      render_layer = "floor",
+    },
+    {
+      sprites = util.sprite_load("__base__/graphics/entity/transport-belt/belt-reader-shadow", {
+        priority = "low",
+        scale = 0.5,
+        frame_count = 4,
+        direction_count = 4,
+      }),
+      render_layer = "floor",
+    },
+    -- More belt reader layers (with possibly different render layer) should go here
+  },
+}
 
 meld(ye_tranport_tube_orange_animation_set, belt_reader_gfx)
 meld(ye_transport_green_animation_set, belt_reader_gfx)
@@ -95,7 +94,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/ye_transport_orange_icon.png",
     flags = { "placeable-neutral", "player-creation" },
-    minable = { hardness = 0.5, mining_time = 0.1, result = "ye_tranport_tube_orange" },
+    minable = { mining_time = 0.1, result = "ye_tranport_tube_orange" },
     max_health = 100,
     corpse = "small-remnants",
     resistances = { { type = "physical", percent = 60 } },
@@ -106,7 +105,7 @@ data:extend({
         filename = "__base__/sound/transport-belt.ogg",
         volume = 0.17,
       },
-      max_sounds_per_type = 3,
+      max_sounds_per_prototype = 3,
     },
     animation_speed_coefficient = 8,
     belt_animation_set = ye_tranport_tube_orange_animation_set,
@@ -125,7 +124,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/ye_transport_green_icon.png",
     flags = { "placeable-neutral", "player-creation" },
-    minable = { hardness = 0.5, mining_time = 0.1, result = "ye_tranport_tube_green" },
+    minable = { mining_time = 0.1, result = "ye_tranport_tube_green" },
     max_health = 100,
     corpse = "small-remnants",
     resistances = { { type = "physical", percent = 60 } },
@@ -136,7 +135,7 @@ data:extend({
         filename = "__base__/sound/transport-belt.ogg",
         volume = 0.4,
       },
-      max_sounds_per_type = 3,
+      max_sounds_per_prototype = 3,
     },
     animation_speed_coefficient = 4,
     belt_animation_set = ye_transport_green_animation_set,
@@ -154,7 +153,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/ubo_icon.png",
     flags = { "placeable-neutral", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "ye_tranport_tube_orange_underground" },
+    minable = { mining_time = 0.1, result = "ye_tranport_tube_orange_underground" },
     max_health = 60,
     corpse = "small-remnants",
     max_distance = 11,
@@ -211,7 +210,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/ubg_icon.png",
     flags = { "placeable-neutral", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "ye_tranport_tube_green_underground" },
+    minable = { mining_time = 0.1, result = "ye_tranport_tube_green_underground" },
     max_health = 60,
     corpse = "small-remnants",
     max_distance = 20,
@@ -269,7 +268,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/orange_splitter_icon.png",
     flags = { "placeable-neutral", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "ye_tranport_tube_orange_splitter" },
+    minable = { mining_time = 0.1, result = "ye_tranport_tube_orange_splitter" },
     max_health = 100,
     corpse = "medium-remnants",
     resistances = { { type = "fire", percent = 60 } },
@@ -328,7 +327,7 @@ data:extend({
     icon_size = 32,
     icon = "__yi_engines__/graphics/icons/green_splitter_icon.png",
     flags = { "placeable-neutral", "player-creation" },
-    minable = { hardness = 0.2, mining_time = 0.1, result = "ye_tranport_tube_green_splitter" },
+    minable = { mining_time = 0.1, result = "ye_tranport_tube_green_splitter" },
     max_health = 100,
     corpse = "medium-remnants",
     resistances = { { type = "fire", percent = 60 } },

@@ -8,6 +8,8 @@ script.on_configuration_changed(function(event)
 
   for _, force in pairs(game.forces) do
     local recipe = force.recipes["y-rmvpol"]
-    recipe.enabled = recipe.prototype.enabled
+    if recipe then
+      recipe.enabled = recipe.prototype.enabled
+    end
   end
 end)
