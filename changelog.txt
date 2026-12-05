@@ -1,7 +1,10 @@
 ---------------------------------------------------------------------------------------------------
 Version: 1.3.2
   Fixes:
+    - Every Yuoki Engines item now declares its color, read from its icon, for mods that color things by the item they carry (Jat'z Distribution's freighters, for one). Those mods used to guess from recipes and got many items wrong or left by-products and standalone items uncolored. Nothing looks different in game.
     - Audited and updated all four locale files (English, German, Polish and Simplified Chinese) for Factorio 2.1: consolidated split locale files into unified Yuoki.cfg files, removed unused, obsolete and parent-mod-conflicting entries (including y-mechanical-force now supplied across all locales by required Yuoki >= 1.3.3, and dead gearbox/canister/fluid keys), added missing fluid names (Liquid Quantrinum and Refrigerant, replacing obsolete yie_hydraulic), added explicit item, recipe and string-mod-setting names across all active prototypes so locales no longer rely on fallback support, distinguished the 250°C/500°C/1000°C Rheinsberg steam recipes, corrected the Overheater water temperature tooltip (>=15°C), preserved the Iron Housing description, repaired swapped Corn/Corn Seed descriptions and Chinese placeholder/swapped entries, filled in missing translations with full parity across all four languages, and normalized encoding, line endings and whitespace.
+  Modding:
+    - Item colors are a mod-data prototype, yi-engines-item-colors, with data_type "item-colors" and data = { items = { [item name] = color } }.
 ---------------------------------------------------------------------------------------------------
 Version: 1.3.1
 Date: 30. 10. 2026
