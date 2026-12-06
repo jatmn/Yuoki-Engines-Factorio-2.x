@@ -1,0 +1,509 @@
+-- luacheck: globals script game storage prototypes
+local distance = require("util").distance
+local M = {}
+
+local function position_key(surface, position)
+  return surface.index .. ":" .. math.floor(position.x) .. ":" .. math.floor(position.y)
+end
+
+-- Redux registers its visible inserters here; each assembly has one belt
+-- and one or more inserters, depending on its tier and operating mode.
+local function assembly(main)
+  if main.type == "loader-1x1" then
+    return main, {}
+  end
+  local name = main.name
+  local belt
+  local hands = { main }
+  for _, part in
+    ipairs(main.surface.find_entities_filtered({
+      position = main.position,
+      force = main.force,
+      name = { name .. "-i", name .. "-l", name .. "-turbo-l", name .. "-turbo-lf-l" },
+    }))
+  do
+    if part.type == "loader-1x1" then
+      belt = part
+    else
+      hands[#hands + 1] = part
+    end
+  end
+  return belt, hands
+end
+
+local function controlled(belt, hands)
+  local control = hands[1].get_control_behavior()
+  if
+    control and (control.circuit_enable_disable or control.circuit_set_filters or control.connect_to_logistic_network)
+  then
+    return true
+  end
+  local members = { [belt.unit_number] = belt }
+  for _, hand in ipairs(hands) do
+    members[hand.unit_number] = hand
+  end
+  for _, part in pairs(members) do
+    for _, connector in pairs(part.get_wire_connectors(false)) do
+      for _, connection in ipairs(connector.connections) do
+        if not members[connection.target.owner.unit_number] then
+          return true
+        end
+      end
+    end
+  end
+  return false
+end
+
+local function take_cargo(belt, hands)
+  local items = {}
+  for lane = 1, 2 do
+    for _, item in ipairs(belt.get_transport_line(lane).get_detailed_contents()) do
+      items[#items + 1] = { source = item.stack, lane = lane, position = item.position }
+    end
+  end
+  local left = belt.get_transport_line(1).get_line_item_position(0)
+  local right = belt.get_transport_line(2).get_line_item_position(0)
+  for _, hand in ipairs(hands) do
+    if hand.held_stack.valid_for_read then
+      local endpoint = belt.loader_type == "input" and hand.pickup_position or hand.drop_position
+      local lane = distance(endpoint, left) <= distance(endpoint, right) and 1 or 2
+      items[#items + 1] = { source = hand.held_stack, hand = hand, lane = lane }
+    end
+  end
+  if #items == 0 then
+    return
+  end
+  local inventory = game.create_inventory(#items + 1)
+  for i, item in ipairs(items) do
+    if item.hand then
+      inventory[i].transfer_stack(item.source)
+    else
+      inventory[i].set_stack(item.source)
+    end
+    item.source = nil
+  end
+  for lane = 1, 2 do
+    belt.get_transport_line(lane).clear()
+  end
+  return { inventory = inventory, items = items }
+end
+
+local function put_cargo(cargo, belt, rollback)
+  if not cargo then
+    return
+  end
+  for i, item in ipairs(cargo.items) do
+    local stack = cargo.inventory[i]
+    local line = belt.get_transport_line(item.lane)
+    if item.hand then
+      if rollback and item.hand.valid then
+        item.hand.held_stack.transfer_stack(stack)
+      end
+      if stack.valid_for_read then
+        local single = cargo.inventory[#cargo.inventory]
+        while stack.valid_for_read do
+          single.transfer_stack(stack, 1)
+          line.force_insert_at(0, single)
+          single.clear()
+        end
+      end
+    else
+      line.force_insert_at(item.position, stack, stack.count)
+    end
+  end
+  cargo.inventory.destroy()
+end
+
+local function forget(key)
+  local swap = storage.loader_swaps[key]
+  if swap.watch then
+    storage.loader_ghosts[swap.watch] = nil
+    if not next(storage.loader_ghosts) then
+      storage.loader_ghosts = nil
+    end
+    swap.watch = nil
+  else
+    storage.loader_expiring[key] = nil
+    if not next(storage.loader_expiring) then
+      storage.loader_expiring = nil
+      script.on_event(defines.events.on_tick, nil)
+    end
+  end
+  storage.loader_swaps[key] = nil
+  if not next(storage.loader_swaps) then
+    storage.loader_swaps = nil
+  end
+end
+
+local function recover(key, swap)
+  if swap.locked and swap.old.valid then
+    swap.old.minable_flag = true
+  end
+  if swap.cargo then
+    if swap.belt.valid then
+      put_cargo(swap.cargo, swap.belt, true)
+    else
+      -- Another mining/build listener can remove the source and cancel the build.
+      if swap.surface.valid then
+        swap.surface.spill_inventory({ position = swap.position, inventory = swap.cargo.inventory, allow_belts = false })
+      end
+      swap.cargo.inventory.destroy()
+    end
+  end
+  forget(key)
+end
+
+local function expire(event)
+  for key in pairs(storage.loader_expiring) do
+    local swap = storage.loader_swaps[key]
+    if swap.tick < event.tick then
+      recover(key, swap)
+    end
+  end
+end
+
+local function remember(key, swap)
+  storage.loader_swaps = storage.loader_swaps or {}
+  storage.loader_swaps[key] = swap
+  if swap.ghost and swap.ghost.valid then
+    swap.watch = script.register_on_object_destroyed(swap.ghost)
+    storage.loader_ghosts = storage.loader_ghosts or {}
+    storage.loader_ghosts[swap.watch] = key
+  else
+    if not storage.loader_expiring then
+      storage.loader_expiring = {}
+      script.on_event(defines.events.on_tick, expire)
+    end
+    storage.loader_expiring[key] = true
+  end
+end
+
+local function new_swap(old, belt, target, quality, tick)
+  local swap = {
+    old = old,
+    belt = belt,
+    position = old.position,
+    surface = old.surface,
+    force = old.force,
+    target = target,
+    quality = quality,
+    tick = tick,
+    direction = belt.direction,
+    mode = belt.loader_type,
+  }
+  if old == belt then
+    swap.filters = {}
+    for i = 1, belt.filter_slot_count do
+      swap.filters[i] = belt.get_filter(i)
+    end
+    swap.filter_mode = belt.loader_filter_mode
+    if belt.prototype.loader_adjustable_belt_stack_size then
+      swap.stack_size = belt.loader_belt_stack_size_override
+    end
+  end
+  return swap
+end
+
+function M.register(loaders, snap)
+  local registered = script.active_mods["miniloader-redux"] and prototypes.mod_data.miniloader
+  local registry = registered and registered.data or {}
+  local placers = {}
+  for name in pairs(loaders) do
+    placers[name .. "-placement"] = name
+  end
+
+  local function pre_build(event)
+    local p = game.get_player(event.player_index)
+    local cursor = p.cursor_stack
+    local item = cursor and cursor.valid_for_read and cursor.prototype or p.cursor_ghost and p.cursor_ghost.name
+    local result = item and item.place_result
+    if not result or not (placers[result.name] or registry[result.name]) then
+      return
+    end
+    local surface = p.surface
+    local pos = { x = math.floor(event.position.x) + 0.5, y = math.floor(event.position.y) + 0.5 }
+    local key = position_key(surface, pos)
+    local previous = storage.loader_swaps and storage.loader_swaps[key]
+    if previous then
+      if previous.ghost and previous.ghost.valid then
+        return
+      end
+      recover(key, previous)
+    end
+    local old
+    for _, e in
+      ipairs(surface.find_entities_filtered({ position = pos, force = p.force, type = { "loader-1x1", "inserter" } }))
+    do
+      if loaders[e.name] or (placers[result.name] and registry[e.name]) then
+        old = e
+        break
+      end
+    end
+    if not old or not old.minable or old.prototype.fast_replaceable_group ~= result.fast_replaceable_group then
+      return
+    end
+    local belt, hands = assembly(old)
+    if not belt then
+      return
+    end
+    local quality = cursor and cursor.valid_for_read and cursor.quality or p.cursor_ghost.quality
+    local swap = new_swap(old, belt, result.name, quality.name, event.tick)
+    local protected = #hands > 0 and controlled(belt, hands)
+    if protected or (placers[result.name] == old.name and old.quality == quality) then
+      if protected then
+        p.create_local_flying_text({ position = pos, text = { "yi-engines-message.miniloader-controlled" } })
+      end
+      old.minable_flag = false
+      swap.locked = true
+      remember(key, swap)
+      return
+    end
+    local automatic = settings.global["bpsb-god-building"]
+    swap.lab = p.controller_type == defines.controllers.remote
+      and automatic
+      and automatic.value
+      and surface.name:match("^bpsb%-lab%-[pf]%-") ~= nil
+    if p.controller_type == defines.controllers.remote and not swap.lab then
+      return
+    end
+    if swap.lab then
+      swap.cargo = take_cargo(belt, hands)
+    end
+    remember(key, swap)
+  end
+  if next(registry) then
+    script.on_event(defines.events.on_pre_build, pre_build)
+  end
+
+  local function pre_mined(event)
+    local old = event.entity
+    local key = position_key(old.surface, old.position)
+    local swap = storage.loader_swaps and storage.loader_swaps[key]
+    if event.player_index then
+      if swap and swap.old == old and not swap.cargo and not swap.locked then
+        local belt, hands = assembly(old)
+        if belt then
+          swap.cargo = take_cargo(belt, hands)
+        end
+      end
+      return
+    end
+    -- A construction robot can mine an ordered upgrade much later than the
+    -- cursor action. Read what is moving now, when mining actually starts.
+    local target, quality = old.get_upgrade_target()
+    local ghost
+    if not target then
+      for _, candidate in
+        ipairs(
+          old.surface.find_entities_filtered({ position = old.position, force = old.force, type = "entity-ghost" })
+        )
+      do
+        if placers[candidate.ghost_name] or registry[candidate.ghost_name] then
+          ghost = candidate
+          target = candidate.ghost_prototype
+          quality = candidate.quality
+          break
+        end
+      end
+    end
+    if not target or not (placers[target.name] or loaders[old.name] and registry[target.name]) then
+      return
+    end
+    local belt, hands = assembly(old)
+    if not belt then
+      return
+    end
+    if swap then
+      recover(key, swap)
+    end
+    swap = new_swap(old, belt, target.name, quality and quality.name, event.tick)
+    swap.ghost = ghost
+    swap.cargo = take_cargo(belt, hands)
+    remember(key, swap)
+  end
+
+  local function built(event)
+    local entity = event.entity
+    if not (entity and entity.valid) then
+      return
+    end
+    local name = entity.name
+    local ghost = entity.type == "entity-ghost"
+    if ghost then
+      name = entity.ghost_name
+    end
+    if not (placers[name] or registry[name]) then
+      if event.name == defines.events.on_built_entity then
+        snap(entity)
+      end
+      return
+    end
+    local key = position_key(entity.surface, entity.position)
+    local swap = storage.loader_swaps and storage.loader_swaps[key]
+    if
+      swap
+      and (
+        swap.target ~= name
+        or swap.locked
+        or swap.force ~= entity.force
+        or (swap.quality and swap.quality ~= entity.quality.name)
+      )
+    then
+      swap = nil
+    end
+    if ghost then
+      -- Automatic sandbox construction may queue demolition and ghost revival
+      -- separately. Complete this accepted swap while its cargo is in hand.
+      if swap and swap.lab then
+        if swap.old.valid and swap.old.to_be_deconstructed() then
+          swap.old.destroy({ raise_destroy = true })
+        end
+        if not swap.old.valid and entity.valid then
+          entity.silent_revive({ raise_revive = true })
+        end
+      end
+      return
+    end
+    if swap and swap.old.valid then
+      swap = nil
+    end
+    local native = placers[name]
+    local belt
+    if native then
+      local surface = entity.surface
+      -- Native tier changes follow the cursor and snap like ordinary Yuoki builds.
+      local from_redux = swap and not swap.filters
+      local args = {
+        name = native,
+        position = entity.position,
+        force = entity.force,
+        quality = entity.quality,
+        direction = from_redux and swap.direction or entity.direction,
+        type = from_redux and swap.mode or "output",
+        player = event.player_index,
+        create_build_effect_smoke = false,
+      }
+      local user = entity.last_user
+      local health = entity.health / entity.max_health
+      belt = surface.create_entity(args)
+      if not belt then
+        return
+      end
+      entity.destroy()
+      belt.health = health * belt.max_health
+      belt.last_user = user
+      if swap and swap.filters then
+        for i, filter in pairs(swap.filters) do
+          belt.set_filter(i, filter)
+        end
+        belt.loader_filter_mode = swap.filter_mode
+        if swap.stack_size and belt.prototype.loader_adjustable_belt_stack_size then
+          belt.loader_belt_stack_size_override = swap.stack_size
+        end
+      end
+      if not from_redux then
+        snap(belt)
+      end
+    elseif swap then
+      belt = assembly(entity)
+      if belt and (belt.loader_type ~= swap.mode or belt.direction ~= swap.direction) then
+        -- Apply Redux's blueprint tags so its inserter vectors and operating
+        -- mode agree with the original belt, even for a perpendicular cursor.
+        local direction = swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
+        local config = {
+          loader_type = swap.mode,
+          direction = direction,
+          turbo_mode = belt.name ~= name .. "-l",
+          lane_filter = belt.name == name .. "-turbo-lf-l",
+        }
+        local replacement = entity.surface.create_entity({
+          name = name,
+          position = entity.position,
+          force = entity.force,
+          quality = entity.quality,
+          direction = direction,
+          player = event.player_index,
+          create_build_effect_smoke = false,
+        })
+        if replacement then
+          replacement.last_user = entity.last_user
+          replacement.health = entity.health
+          forget(key)
+          entity.destroy({ raise_destroy = true })
+          script.raise_script_revive({ entity = replacement, tags = { ml_config = config, no_snapping = "true" } })
+          local restored = replacement.valid and assembly(replacement)
+          if restored then
+            put_cargo(swap.cargo, restored, false)
+          else
+            remember(key, swap)
+          end
+          return
+        end
+      end
+    end
+    if swap and belt then
+      put_cargo(swap.cargo, belt, false)
+      forget(key)
+    end
+    if native then
+      script.raise_script_built({ entity = belt })
+    end
+  end
+
+  local build_filters = {}
+  local mine_filters = {}
+  for name in pairs(loaders) do
+    build_filters[#build_filters + 1] = { filter = "name", name = name }
+    mine_filters[#mine_filters + 1] = { filter = "name", name = name }
+  end
+  for name in pairs(placers) do
+    build_filters[#build_filters + 1] = { filter = "name", name = name }
+    build_filters[#build_filters + 1] = { filter = "ghost_name", name = name }
+  end
+  for name in pairs(registry) do
+    build_filters[#build_filters + 1] = { filter = "name", name = name }
+    build_filters[#build_filters + 1] = { filter = "ghost_name", name = name }
+    mine_filters[#mine_filters + 1] = { filter = "name", name = name }
+  end
+  if next(registry) then
+    for _, event in ipairs({
+      defines.events.on_pre_player_mined_item,
+      defines.events.on_robot_pre_mined,
+      defines.events.on_space_platform_pre_mined,
+    }) do
+      script.on_event(event, pre_mined, mine_filters)
+    end
+  end
+  for _, event in ipairs({
+    defines.events.on_built_entity,
+    defines.events.on_robot_built_entity,
+    defines.events.on_space_platform_built_entity,
+    defines.events.script_raised_built,
+    defines.events.script_raised_revive,
+  }) do
+    script.on_event(event, built, build_filters)
+  end
+  script.on_event(defines.events.on_marked_for_upgrade, function(event)
+    local entity = event.entity
+    if not (entity and entity.valid and storage.loader_swaps) then
+      return
+    end
+    local swap = storage.loader_swaps[position_key(entity.surface, entity.position)]
+    if swap and swap.lab and swap.old == entity and event.target and event.target.name == swap.target then
+      entity.apply_upgrade()
+    end
+  end)
+  script.on_event(defines.events.on_object_destroyed, function(event)
+    local key = storage.loader_ghosts and storage.loader_ghosts[event.registration_number]
+    if key then
+      recover(key, storage.loader_swaps[key])
+    end
+  end)
+  script.on_load(function()
+    if storage.loader_expiring then
+      script.on_event(defines.events.on_tick, expire)
+    end
+  end)
+end
+
+return M

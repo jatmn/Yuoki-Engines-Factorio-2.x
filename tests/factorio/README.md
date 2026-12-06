@@ -92,3 +92,20 @@ naming schemes, a previously recorded migration, selected recipe and machine
 quality, and exact rare item counts. The negative control must fail on the
 baseline package. These are actual 2.1.24 saves seeded with historical names,
 not native saves produced by an older Factorio executable.
+
+## Miniloader fast replacement
+
+Enable Miniloader (Redux) and Blueprint Sandboxes alongside Yuoki and Engines.
+Copy `miniloader/control.lua` to `WRITE_DATA/scenarios/miniloader/control.lua`.
+Run once with base and once with Space Age and Quality enabled.
+
+```sh
+"$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" \
+  --test-scenario miniloader --test-ticks 120
+```
+
+Expect `MINILOADER_CARGO: 16 cursor swaps passed`. The scenario uses physical
+items and the sandbox remote cursor to replace loaded Fast and Express
+miniloaders with both Yuoki tiers and back. It checks the placement preview,
+item consumption, both lanes, both inserter hands, tool wear, and ground items.
+Validated with Factorio 2.1.26, Miniloader (Redux) 2.2.4 and Blueprint Sandboxes 3.3.0.

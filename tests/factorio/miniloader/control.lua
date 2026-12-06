@@ -1,0 +1,125 @@
+-- luacheck: globals script game prototypes
+local function check_swap(player, surface, position, redux_name, target, ghost, quality)
+  for _, obstacle in
+    pairs(surface.find_entities_filtered({
+      position = position,
+      radius = 3,
+      type = { "tree", "simple-entity", "cliff", "unit-spawner" },
+    }))
+  do
+    obstacle.destroy()
+  end
+  surface.set_tiles({ { name = "landfill", position = position } })
+  if not ghost then
+    player.teleport({ position.x - 2, position.y }, surface)
+  end
+  local main = assert(surface.create_entity({
+    name = redux_name,
+    position = position,
+    direction = defines.direction.north,
+    force = player.force,
+    raise_built = true,
+  }))
+  local hand = assert(surface.find_entity(redux_name .. "-i", position))
+  local belt = assert(surface.find_entity(redux_name .. "-l", position))
+  local neighbour = assert(surface.create_entity({
+    name = "transport-belt",
+    position = { position.x, position.y - 1 },
+    direction = defines.direction.north,
+    force = player.force,
+  }))
+  local original_direction, original_mode = belt.direction, belt.loader_type
+  assert(belt.loader_type == "output" and #belt.belt_neighbours.outputs == 1)
+  neighbour.get_transport_line(1).force_insert_at(0.5, { name = "coal" })
+  main.held_stack.set_stack({ name = "stone", count = 3, quality = quality })
+  hand.held_stack.set_stack({ name = "copper-plate", count = 3 })
+  local stone, copper = main.held_stack.count, hand.held_stack.count
+  local belt_stack = prototypes.quality.rare and 4 or 1
+  belt
+    .get_transport_line(1)
+    .force_insert_at(0.25, { name = "iron-plate", count = belt_stack, quality = quality }, belt_stack)
+  belt.get_transport_line(2).force_insert_at(0.25, { name = "repair-pack" })
+  local pack = belt.get_transport_line(2)[1]
+  pack.durability, pack.health = 27, 0.75
+  local health = pack.health
+  if ghost then
+    player.cursor_ghost = { name = target, quality = quality }
+  else
+    player.cursor_stack.set_stack({ name = target, count = 2, quality = quality })
+  end
+  local placement = { position = position, direction = defines.direction.north }
+  assert(player.can_build_from_cursor(placement), "red Redux to Yuoki")
+  player.build_from_cursor(placement)
+  local built = assert(surface.find_entities_filtered({ name = target, position = position })[1])
+  assert(built.direction == original_direction and built.loader_type == original_mode)
+  local left, right = built.get_transport_line(1), built.get_transport_line(2)
+  local function check_cargo(left_line, right_line)
+    assert(
+      left_line.get_item_count({ name = "iron-plate", quality = quality }) == belt_stack
+        and left_line.get_item_count("copper-plate") == copper
+    )
+    assert(
+      right_line.get_item_count({ name = "stone", quality = quality }) == stone
+        and right_line.get_item_count("repair-pack") == 1
+    )
+    for i = 1, #right_line do
+      if right_line[i].name == "repair-pack" then
+        assert(right_line[i].durability == 27 and right_line[i].health == health)
+      end
+    end
+  end
+  check_cargo(left, right)
+  assert(left.get_item_count("coal") == 0 and neighbour.get_transport_line(1).get_item_count("coal") == 1)
+  assert(not main.valid and not hand.valid and not belt.valid)
+  assert(surface.count_entities_filtered({ position = position, radius = 5, type = "item-entity" }) == 0)
+  assert((ghost and player.cursor_ghost.name.name == target) or player.cursor_stack.count == 1)
+  if ghost then
+    player.cursor_ghost = { name = redux_name, quality = quality }
+  else
+    player.cursor_stack.set_stack({ name = redux_name, count = 2, quality = quality })
+  end
+  assert(player.can_build_from_cursor(placement), "red Yuoki to Redux")
+  player.build_from_cursor(placement)
+  assert(not built.valid, "Yuoki survived reverse swap")
+  local restored =
+    assert(surface.find_entities_filtered({ name = redux_name .. "-l", position = position })[1], "Redux belt missing")
+  assert(restored.direction == original_direction and restored.loader_type == original_mode)
+  left, right = restored.get_transport_line(1), restored.get_transport_line(2)
+  check_cargo(left, right)
+  assert(neighbour.get_transport_line(1).get_item_count("coal") == 1)
+  assert(surface.count_entities_filtered({ position = position, radius = 5, type = "item-entity" }) == 0)
+  assert((ghost and player.cursor_ghost.name.name == redux_name) or player.cursor_stack.count == 1)
+end
+
+script.on_event(defines.events.on_tick, function(event)
+  if event.tick ~= 3 then
+    return
+  end
+  local player = assert(game.get_player(1))
+  player.force.research_all_technologies()
+  local lab = game.create_surface("bpsb-lab-p-cargo")
+  local quality = prototypes.quality.rare and "rare" or "normal"
+  for _, ghost in ipairs({ false, true }) do
+    local surface = ghost and lab or player.surface
+    surface.request_to_generate_chunks({ 0, 0 }, 2)
+    surface.force_generate_chunk_requests()
+    if ghost then
+      player.set_controller({ type = defines.controllers.remote, position = { 0, 0 }, surface = surface })
+    end
+    for row, tier in ipairs({ "orange", "green" }) do
+      for col, redux in ipairs({ "hps__ml-fast-miniloader", "hps__ml-express-miniloader" }) do
+        check_swap(
+          player,
+          surface,
+          { x = row * 12 + 0.5, y = col * 8 + 0.5 },
+          redux,
+          "ye_tranport_tube_" .. tier .. "_loader",
+          ghost,
+          quality
+        )
+      end
+    end
+  end
+  log("MINILOADER_CARGO: 16 cursor swaps passed")
+  script.finish_test(true)
+end)
