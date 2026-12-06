@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.3.3
+Date: 2026-12-06
+  Bugfixes:
+    - Transport tube loaders and Miniloader (Redux) loaders can now fast-replace one another with the normal build cursor. Items in transit stay on the replacement, including when building in Blueprint Sandboxes.
+---------------------------------------------------------------------------------------------------
 Version: 1.3.2
 Date: 2026-12-06
   Features:
