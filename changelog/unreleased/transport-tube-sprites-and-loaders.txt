@@ -1,0 +1,5 @@
+  Features:
+    - Added 1x1 Vacumatic Transport Tube Loader (orange, 20 items/s) and Peter T.'s Transport V-Tube Loader (green, 75 items/s) matching each tube's speed, styled from the splitters, with Space Age belt-stacking and Foundry/tungsten support.
+    - With Miniloader (Redux) installed, either transport tube loader and compatible Miniloaders can fast-replace each other, including in Blueprint Sandboxes with automatic construction enabled. Disconnect external wires and disable circuit or logistic controls before replacing a Miniloader with a tube loader.
+  Bugfixes:
+    - Rebuilt Vacumatic Transport Tube (orange) and Peter T.'s Transport V-Tube (green) belt sprite sheets to the Factorio 2.x 20-row high-res format (128x128 @ scale 0.5) with seamless straight/corner alignment, matching start/end caps, realigned East/West splitters with structure_patch layering, and matching orange underground belt animation speed.

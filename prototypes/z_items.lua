@@ -68,6 +68,17 @@ data:extend({
     place_result = "ye_tranport_tube_orange_splitter",
     weight = 20 * kg,
   },
+  {
+    type = "item",
+    name = "ye_tranport_tube_orange_loader",
+    icon_size = 64,
+    icon = "__yi_engines__/graphics/icons/orange_loader_icon.png",
+    subgroup = "yie_tubes",
+    order = "b7",
+    stack_size = 100,
+    place_result = "ye_tranport_tube_orange_loader",
+    weight = 20 * kg,
+  },
   --ID:367
   {
     type = "item",
@@ -103,6 +114,17 @@ data:extend({
     order = "b6",
     stack_size = 100,
     place_result = "ye_tranport_tube_green_splitter",
+    weight = 20 * kg,
+  },
+  {
+    type = "item",
+    name = "ye_tranport_tube_green_loader",
+    icon_size = 64,
+    icon = "__yi_engines__/graphics/icons/green_loader_icon.png",
+    subgroup = "yie_tubes",
+    order = "b8",
+    stack_size = 100,
+    place_result = "ye_tranport_tube_green_loader",
     weight = 20 * kg,
   },
 
