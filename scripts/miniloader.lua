@@ -214,12 +214,13 @@ local function set_blueprint_entities(blueprint, entries)
   -- The 2.1.20 setter always snaps positions to the world grid. A captured
   -- layout has a common origin, determined by the entity on its coarsest grid.
   local anchor
-  local shift = 0
+  local size = 1
   for _, entry in ipairs(entries) do
-    local bits = prototypes.entity[entry.name].building_grid_bit_shift
-    if bits > shift then
+    -- Despite its legacy name, this property returns a size in tiles.
+    local grid_size = prototypes.entity[entry.name].building_grid_bit_shift
+    if grid_size > size then
       anchor = entry
-      shift = bits
+      size = grid_size
     end
   end
   if not anchor then
@@ -246,7 +247,6 @@ local function set_blueprint_entities(blueprint, entries)
   local grid = blueprint.blueprint_snap_to_grid
   local absolute = blueprint.blueprint_absolute_snapping
   local offset = blueprint.blueprint_position_relative_to_grid
-  local size = 2 ^ shift
   blueprint.blueprint_snap_to_grid = { size, size }
   blueprint.blueprint_absolute_snapping = true
   blueprint.blueprint_position_relative_to_grid =
@@ -295,6 +295,14 @@ function M.register(loaders, snap)
             entry.variation = nil
             entry.type = "output"
             changed = true
+          end
+          -- Factorio recreates the hub's automatic first logistics section on write.
+          local requests = entry.request_filters
+          if requests and requests.sections and prototypes.entity[entry.name].type == "space-platform-hub" then
+            table.remove(requests.sections, 1)
+            for _, section in ipairs(requests.sections) do
+              section.index = section.index - 1
+            end
           end
           if loaders[entry.name] and entry.tags and entry.tags[cursor_order_tag] then
             entry.tags[cursor_order_tag] = nil

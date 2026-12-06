@@ -116,3 +116,15 @@ Use the same mod set and run `--test-scenario miniloader-blueprints --test-ticks
 Expect `MINILOADER_BLUEPRINTS: queued loader and configured robot replacement passed`.
 The fixture also verifies belt output after a robot or queued sandbox builds a cursor ghost,
 and checks that copying the ghost preserves the blueprint direction.
+
+For the platform hub regression, enable Space Age and copy
+`miniloader-platform/control.lua` to `WRITE_DATA/scenarios/miniloader-platform/control.lua`.
+Run the following command on Factorio 2.1.20 and a newer supported version.
+
+```sh
+"$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" --scenario2map miniloader-platform
+```
+
+Expect `MINILOADER_PLATFORM: all three blueprint snap modes passed`. This fixture calls the
+capture handler on a blueprint of a real platform hub and a pending Yuoki loader. It checks
+the exported entity positions, configured hub requests and snap settings.
