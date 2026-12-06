@@ -28,16 +28,15 @@ local function check_captured_ghost(player, surface)
   player.set_controller({ type = defines.controllers.remote, position = position, surface = surface })
   player.cursor_ghost = { name = yuoki, quality = "normal" }
   player.build_from_cursor({ position = position })
-  local function capture()
-    local ghost = assert(surface.find_entity("entity-ghost", position))
+  local function capture(area)
     player.clear_cursor()
     local blueprint = player.cursor_stack
     blueprint.set_stack({ name = "blueprint" })
-    blueprint.create_blueprint({ surface = surface, force = player.force, area = { { 4, 3 }, { 5, 4 } } })
-    ghost.destroy()
+    blueprint.create_blueprint({ surface = surface, force = player.force, area = area or { { 4, 3 }, { 5, 4 } } })
     return blueprint
   end
   assert(capture().get_blueprint_entities()[1].name == yuoki, "Queued loader must use the native blueprint prototype")
+  assert(surface.find_entity("entity-ghost", position)).destroy()
 
   -- A still-occupied tile can only hold the temporary ghost until its Redux
   -- assembly is mined. Also exercise a script capture that bypasses the GUI.
@@ -46,8 +45,8 @@ local function check_captured_ghost(player, surface)
   player.clear_cursor()
   player.cursor_ghost = { name = yuoki, quality = "normal" }
   player.build_from_cursor({ position = position })
+  local pending = assert(surface.find_entity("entity-ghost", position))
   local blueprint = capture()
-  occupied.destroy({ raise_destroy = true })
 
   player.teleport(position, lab)
   local main =
@@ -62,6 +61,27 @@ local function check_captured_ghost(player, surface)
   assert(main.valid and main.held_stack.count == held and belt.valid)
   assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
   assert(lab.count_entities_filtered({ position = position, radius = 3, type = "item-entity" }) == 0)
+
+  -- Widen the capture to include a rail on a different build grid.
+  local rail = assert(surface.create_entity({ name = "straight-rail", position = { 1, 3 }, force = player.force }))
+  blueprint = capture({ { -1, 1 }, { 5, 5 } })
+  blueprint.blueprint_snap_to_grid = { 10, 10 }
+  blueprint.blueprint_absolute_snapping = true
+  blueprint.blueprint_position_relative_to_grid = { 5, 5 }
+  local before = blueprint.get_blueprint_entities()
+  player.build_from_cursor({ position = { 10, 10 }, build_mode = defines.build_mode.superforced })
+  local after = blueprint.get_blueprint_entities()
+  assert(#before == 2 and #after == 2)
+  for index, entry in ipairs(before) do
+    assert(after[index].name == (entry.name == yuoki .. "-placement" and yuoki or "straight-rail"))
+    assert(after[index].position.x == entry.position.x and after[index].position.y == entry.position.y)
+  end
+  assert(blueprint.blueprint_absolute_snapping)
+  assert(blueprint.blueprint_snap_to_grid.x == 10 and blueprint.blueprint_snap_to_grid.y == 10)
+  assert(blueprint.blueprint_position_relative_to_grid.x == 5 and blueprint.blueprint_position_relative_to_grid.y == 5)
+  rail.destroy()
+  pending.destroy()
+  occupied.destroy({ raise_destroy = true })
   player.teleport(position, surface)
 end
 

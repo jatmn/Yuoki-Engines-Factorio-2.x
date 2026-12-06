@@ -205,6 +205,60 @@ local function new_swap(old, belt, target, quality, tick)
   return swap
 end
 
+local function set_blueprint_entities(blueprint, entries)
+  if script.active_mods.base ~= "2.1.20" then
+    blueprint.set_blueprint_entities(entries, false)
+    return
+  end
+
+  -- The 2.1.20 setter always snaps positions to the world grid. A captured
+  -- layout has a common origin, determined by the entity on its coarsest grid.
+  local anchor
+  local shift = 0
+  for _, entry in ipairs(entries) do
+    local bits = prototypes.entity[entry.name].building_grid_bit_shift
+    if bits > shift then
+      anchor = entry
+      shift = bits
+    end
+  end
+  if not anchor then
+    blueprint.set_blueprint_entities(entries)
+    return
+  end
+
+  -- Let Factorio position this prototype and direction on its world grid.
+  local inventory = game.create_inventory(1)
+  local probe = inventory[1]
+  probe.set_stack({ name = "blueprint" })
+  probe.set_blueprint_entities({
+    {
+      entity_number = 1,
+      name = anchor.name,
+      direction = anchor.direction,
+      position = anchor.position,
+      mirror = anchor.mirror,
+    },
+  })
+  local world = probe.get_blueprint_entities()[1].position
+  inventory.destroy()
+
+  local grid = blueprint.blueprint_snap_to_grid
+  local absolute = blueprint.blueprint_absolute_snapping
+  local offset = blueprint.blueprint_position_relative_to_grid
+  local size = 2 ^ shift
+  blueprint.blueprint_snap_to_grid = { size, size }
+  blueprint.blueprint_absolute_snapping = true
+  blueprint.blueprint_position_relative_to_grid =
+    { (world.x - anchor.position.x) % size, (world.y - anchor.position.y) % size }
+  blueprint.set_blueprint_entities(entries)
+  blueprint.blueprint_snap_to_grid = grid
+  blueprint.blueprint_absolute_snapping = absolute
+  if offset then
+    blueprint.blueprint_position_relative_to_grid = offset
+  end
+end
+
 function M.register(loaders, snap)
   local registered = script.active_mods["miniloader-redux"] and prototypes.mod_data.miniloader
   local registry = registered and registered.data or {}
@@ -260,7 +314,7 @@ function M.register(loaders, snap)
             end
             player.cursor_stack_temporary = true
           end
-          blueprint.set_blueprint_entities(entries, false)
+          set_blueprint_entities(blueprint, entries)
         end
         return
       end
