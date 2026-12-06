@@ -102,15 +102,49 @@ class ReleaseTests(unittest.TestCase):
         runner = self.workspace / 'runner'
         runner.mkdir()
         cli = self.workspace / 'gh'
-        cli.write_text('#!/bin/sh\nprintf "%s\\n" "$RELEASE_HEAD"\n')
+        cli.write_text(textwrap.dedent(f"""\
+            #!{sys.executable}
+            import json
+            import os
+            from pathlib import Path
+            import sys
+
+            repo = os.environ['GH_REPO']
+            number = os.environ['FIXTURE_PR_NUMBER']
+            branch = os.environ['RELEASE_BRANCH']
+            list_filters = ['pr', 'list', '--base', 'main', '--head', branch,
+                            '--state', 'open', '--label', 'autorelease: pending']
+            args = sys.argv[1:]
+            if args[:len(list_filters)] == list_filters:
+                # A new PR can be absent from the list even after creation.
+                if os.environ['PROPOSAL_NUMBER'] == '':
+                    print(number)
+            elif args == ['api', f'repos/{{repo}}/pulls/{{number}}']:
+                reads = Path(os.environ['RUNNER_TEMP']) / 'proposal-reads'
+                label_visible = not os.environ['PROPOSAL_NUMBER'] or reads.exists()
+                with reads.open('a') as trace:
+                    trace.write('read\\n')
+                print(json.dumps({{
+                    'state': 'open',
+                    'base': {{'repo': {{'full_name': repo}}, 'ref': 'main'}},
+                    'head': {{'repo': {{'full_name': repo}}, 'ref': branch,
+                             'sha': os.environ['RELEASE_HEAD']}},
+                    'labels': [{{'name': 'autorelease: pending'}}] if label_visible else [],
+                }}))
+            else:
+                sys.exit(f'Unexpected GitHub request: {{args}}')
+            """))
         cli.chmod(0o755)
+        wait = self.workspace / 'sleep'
+        wait.write_text('#!/bin/sh\n[ "$1" = 5 ]\n')
+        wait.chmod(0o755)
         clock = self.workspace / 'date'
         clock.write_text('#!/bin/sh\nprintf "%s\\n" "$PREPARATION_DATE"\n')
         clock.chmod(0o755)
         env = {
             **os.environ, 'PATH': str(self.workspace) + os.pathsep + os.environ['PATH'],
             'RELEASE_BRANCH': branch, 'RUNNER_TEMP': str(runner),
-            'GITHUB_OUTPUT': str(runner / 'outputs'),
+            'GITHUB_OUTPUT': str(runner / 'outputs'), 'GH_REPO': 'fixture/fixture',
         }
 
         def run_step(name):
@@ -123,6 +157,9 @@ class ReleaseTests(unittest.TestCase):
 
         for refresh in (False, True):
             with self.subTest(refresh=refresh):
+                # Also exercise recovery with an existing PR and no action output.
+                env['FIXTURE_PR_NUMBER'] = '27' if refresh else '42'
+                env['PROPOSAL_NUMBER'] = '' if refresh else env['FIXTURE_PR_NUMBER']
                 if refresh:
                     # A style commit leaves the generated notes unchanged. The
                     # always-update setting still asks Release Please to rebuild.
@@ -147,8 +184,8 @@ class ReleaseTests(unittest.TestCase):
                 path = runner / 'outputs'
                 path.write_text('')
                 run_step('Finalize player notes on the verified release branch')
-                env['EXPECTED_HEAD'] = path.read_text().strip().split('=', 1)[1]
-                self.assertEqual(env['EXPECTED_HEAD'], env['RELEASE_HEAD'])
+                self.assertEqual(path.read_text(), f"head={env['RELEASE_HEAD']}\n")
+                env['EXPECTED_HEAD'] = env['RELEASE_HEAD']
                 run_step('Push finalized player notes')
                 release = runner / 'release-pr'
                 final = (release / 'changelog.txt').read_text()
@@ -168,6 +205,8 @@ class ReleaseTests(unittest.TestCase):
                 with zipfile.ZipFile(release / 'build/dist/yi_engines_1.3.2.zip') as archive:
                     packaged_info = json.loads(archive.read('yi_engines_1.3.2/info.json'))
                 self.git('worktree', 'remove', '--force', str(release))
+                if not refresh:
+                    self.assertEqual((runner / 'proposal-reads').read_text().splitlines(), ['read', 'read'])
                 self.assertEqual(release_info, {**info, 'version': '1.3.2', 'date': '2026-10-31'})
                 self.assertEqual(packaged_info, release_info)
 

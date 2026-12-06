@@ -141,6 +141,7 @@ jobs:
 
       # Run after publication so the next PR sees the newly published version.
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        id: propose
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           target-branch: main
@@ -150,29 +151,42 @@ jobs:
 
       - name: Finalize player notes on the verified release branch
         id: finalize
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PROPOSAL_NUMBER: ${{ steps.propose.outputs.prs_created == 'true' && fromJSON(steps.propose.outputs.pr).number || '' }}
         run: |
           main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
           if [ "$main" != "$GITHUB_SHA" ]; then
             echo "::notice::Main advanced. The newer main run will prepare its notes."
             exit 0
           fi
+          # A newly created proposal may not be visible to the PR list yet.
+          number="$PROPOSAL_NUMBER"
+          if [ -z "$number" ]; then
+            number="$(gh pr list --base main --head "$RELEASE_BRANCH" --state open --label 'autorelease: pending' \
+              --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)] | .[0].number // empty')"
+            if [ -z "$number" ]; then exit 0; fi
+          fi
+          [[ "$number" =~ ^[1-9][0-9]*$ ]]
           release_head() {
-            gh pr list --base main --head "$RELEASE_BRANCH" --state open --label 'autorelease: pending' \
-              --json headRefOid,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)] | .[0].headRefOid // empty'
+            gh api "repos/$GH_REPO/pulls/$number" |
+              jq -r --arg repo "$GH_REPO" --arg branch "$RELEASE_BRANCH" '
+                select(.state == "open" and .base.repo.full_name == $repo and .base.ref == "main"
+                  and .head.repo.full_name == $repo and .head.ref == $branch
+                  and any(.labels[]; .name == "autorelease: pending")) | .head.sha'
           }
-          head="$(release_head)"
-          if [ -z "$head" ]; then exit 0; fi
           for attempt in {1..12}; do
-            git fetch --no-tags origin "refs/heads/$RELEASE_BRANCH"
-            if [ "$(git rev-parse FETCH_HEAD)" = "$head" ]; then break; fi
+            if head="$(release_head)" && [[ "$head" =~ ^[0-9a-f]{40}$ ]] &&
+              git fetch --no-tags origin "refs/heads/$RELEASE_BRANCH" &&
+              [ "$(git rev-parse FETCH_HEAD)" = "$head" ]; then
+              break
+            fi
             if [ "$attempt" -eq 12 ]; then
-              echo "::error::The release PR head did not match the fetched branch."
+              echo "::error::Could not verify release PR #$number and match its head to $RELEASE_BRANCH."
               exit 1
             fi
             sleep 5
-            head="$(release_head)"
           done
           git merge-base --is-ancestor "$GITHUB_SHA" "$head"
           # Execute only the same tooling as main. A prior finalization may have
