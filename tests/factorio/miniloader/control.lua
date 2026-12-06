@@ -102,14 +102,18 @@ local function check_rejected_placement(player, quality)
     force = player.force,
   }))
   local item = { name = name, quality = quality }
-  player.cursor_stack.set_stack({ name = name, quality = quality, count = 2 })
+  local health = 0.625
+  player.cursor_stack.set_stack({ name = name, quality = quality, count = 2, health = health })
   local inventory = player.get_main_inventory()
+  inventory.clear()
   local original = inventory.get_item_count(item) + player.cursor_stack.count
   assert(player.can_build_from_cursor(placement), "The proxy must reach the failed native conversion")
   player.build_from_cursor(placement)
   assert(blocker.valid and not surface.find_entity(name, position))
   assert(not surface.find_entity(name .. "-placement", position), "Rejected placement left an inert proxy")
   assert(inventory.get_item_count(item) + player.cursor_stack.count == original, "Rejected placement consumed the item")
+  local refunded = inventory.find_item_stack(item) or player.cursor_stack
+  assert(refunded.health == health, "Rejected placement repaired the build item")
   assert(surface.count_entities_filtered({ position = position, radius = 5, type = "item-entity" }) == 0)
 end
 

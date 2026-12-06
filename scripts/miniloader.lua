@@ -157,11 +157,14 @@ end
 local function cancel_placement(entity, item, event)
   local surface, position = entity.surface, entity.position
   local refund = { name = item, quality = entity.quality.name }
+  local consumed = event.consumed_items and event.consumed_items.find_item_stack(refund)
+  local stack = consumed or event.stack
+  refund.health = stack and stack.valid and stack.valid_for_read and stack.health or entity.health / entity.max_health
   local pickup_force = event.robot and entity.force
   entity.destroy()
 
   local builder
-  if event.consumed_items and event.consumed_items.get_item_count(refund) > 0 then
+  if consumed then
     builder = game.get_player(event.player_index)
   elseif event.platform then
     builder = event.platform.valid and event.platform.hub
