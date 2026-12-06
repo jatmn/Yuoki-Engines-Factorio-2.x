@@ -88,6 +88,8 @@ class ReleaseTests(unittest.TestCase):
         self.git('config', 'user.name', 'Release fixture')
         self.git('config', 'user.email', 'release@example.invalid')
         self.git('branch', '-M', 'main')
+        info_path = self.root / 'info.json'
+        info_path.write_text(json.dumps({**json.loads(info_path.read_text()), 'date': '2026-10-30'}))
         fragment = self.root / 'changelog/unreleased/restore-graphics.txt'
         fragment.parent.mkdir(parents=True)
         fragment.write_text('  Bugfixes:\n    - Restored more graphics.\n')
@@ -131,7 +133,6 @@ class ReleaseTests(unittest.TestCase):
                 self.git('fetch', '-q', 'origin')
                 run_step(capture)
                 self.git('switch', '-qC', branch)
-                info_path = self.root / 'info.json'
                 info = json.loads(info_path.read_text())
                 info_path.write_text(json.dumps({**info, 'version': '1.3.2'}))
                 (self.root / '.github/version.txt').write_text('1.3.2\n')
@@ -163,7 +164,12 @@ class ReleaseTests(unittest.TestCase):
                     self.git('ls-remote', 'origin', f'refs/heads/{branch}').split()[0],
                     subprocess.check_output(['git', '-C', str(release), 'rev-parse', 'HEAD']).strip(),
                 )
+                release_info = json.loads(subprocess.check_output(['git', 'show', 'HEAD:info.json'], cwd=release))
+                with zipfile.ZipFile(release / 'build/dist/yi_engines_1.3.2.zip') as archive:
+                    packaged_info = json.loads(archive.read('yi_engines_1.3.2/info.json'))
                 self.git('worktree', 'remove', '--force', str(release))
+                self.assertEqual(release_info, {**info, 'version': '1.3.2', 'date': '2026-10-31'})
+                self.assertEqual(packaged_info, release_info)
 
     def test_placeholder_notes_stop_before_build(self):
         for entry in ('', '   ', '\t'):
