@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.3.2
+Date: 2026-12-06
+  Features:
+    - Added 1x1 Vacumatic Transport Tube Loader (orange, 20 items/s) and Peter T.'s Transport V-Tube Loader (green, 75 items/s) matching each tube's speed, styled from the splitters, with Space Age belt-stacking and Foundry/tungsten support.
+    - With Miniloader (Redux) installed, either transport tube loader and compatible Miniloaders can fast-replace each other, including in Blueprint Sandboxes with automatic construction enabled. Disconnect external wires and disable circuit or logistic controls before replacing a Miniloader with a tube loader.
+  Bugfixes:
+    - Audited all active prototypes and runtime handlers against the Factorio 2.1.26 API: removed silently-ignored legacy prototype fields (item/recipe/entity group, default_request_amount, inventory_order, fluid pressure/flow ratios, fluid-box base_area/base_level/height, minable hardness, zero-slot module_specification, legacy energy_source emissions, assembling-machine picture, pipe straight_horizontal_single, and pipe-to-ground underground_sprite), removed six shadowed duplicate recipe definitions, fixed transmission shaft gas_flow and temperature-flow sprite dimensions for Factorio 2.1 base sheets, updated transport tube working_sound max_sounds_per_type to max_sounds_per_prototype, kept belt_reader_gfx local instead of overwriting base's global, and guarded data-final-fixes.lua and control.lua against missing y-rmvpol recipes.
+    - Every Yuoki Engines item now declares its color, read from its icon, for mods that color things by the item they carry (Jat'z Distribution's freighters, for one). Those mods used to guess from recipes and got many items wrong or left by-products and standalone items uncolored. Nothing looks different in game.
+    - Audited and updated all four locale files (English, German, Polish and Simplified Chinese) for Factorio 2.1: consolidated split locale files into unified Yuoki.cfg files, removed unused, obsolete and parent-mod-conflicting entries (including y-mechanical-force now supplied across all locales by required Yuoki >= 1.3.3, and dead gearbox/canister/fluid keys), added missing fluid names (Liquid Quantrinum and Refrigerant, replacing obsolete yie_hydraulic), added explicit item, recipe and string-mod-setting names across all active prototypes so locales no longer rely on fallback support, distinguished the 250°C/500°C/1000°C Rheinsberg steam recipes, corrected the Overheater water temperature tooltip (>=15°C), preserved the Iron Housing description, repaired swapped Corn/Corn Seed descriptions and Chinese placeholder/swapped entries, filled in missing translations with full parity across all four languages, and normalized encoding, line endings and whitespace.
+    - Added the missing east/west spritesheet for the Research Center (recovered from YuokiTani's legacy yi_pfw tut-vai1.png artwork) and enabled pre-placement rotation so both north/south and east/west orientations are usable.
+    - Rebuilt Vacumatic Transport Tube (orange) and Peter T.'s Transport V-Tube (green) belt sprite sheets to the Factorio 2.x 20-row high-res format (128x128 @ scale 0.5) with seamless straight/corner alignment, matching start/end caps, realigned East/West splitters with structure_patch layering, and matching orange underground belt animation speed.
+  Modding:
+    - Item colors are a mod-data prototype, yi-engines-item-colors, with data_type "item-colors" and data = { items = { [item name] = color } }.
+---------------------------------------------------------------------------------------------------
 Version: 1.3.1
 Date: 30. 10. 2026
   Fixes:
