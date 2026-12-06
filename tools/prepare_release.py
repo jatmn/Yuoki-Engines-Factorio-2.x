@@ -12,8 +12,7 @@ from package import ROOT, pack, release_source
 from validate_package import validate
 
 
-def release_version():
-    info = json.loads(release_source('info.json').read_bytes())
+def release_version(info):
     version = info['version']
     version_parts(version)
     manifest = json.loads(release_source('.github/.release-please-manifest.json').read_bytes())
@@ -25,7 +24,9 @@ def release_version():
 
 
 def finalize(source, day, previous):
-    version = release_version()
+    metadata = release_source('info.json')
+    info = json.loads(metadata.read_bytes())
+    version = release_version(info)
     history = (source / 'changelog.txt').read_bytes().decode('utf-8')
     published = json.loads((source / 'info.json').read_bytes())['version']
     validate_latest_section(history, published)
@@ -39,12 +40,16 @@ def finalize(source, day, previous):
            or date.fromisoformat(day).isoformat())
     body = notes or '  Info:\n    - No player-facing changes.\n'
     changelog.write_bytes((section(version, body, day) + history).encode('utf-8'))
+    if info.get('date') != day:
+        info['date'] = day
+        metadata.write_text(json.dumps(info, indent=4, ensure_ascii=False) + '\n', encoding='utf-8')
     for path in pending:
         path.unlink()
 
 
 def prepare(tag, output):
-    if tag != f'v{release_version()}':
+    info = json.loads(release_source('info.json').read_bytes())
+    if tag != f'v{release_version(info)}':
         raise ValueError('Release tag must match info.json, the manifest and the version file')
     if list(fragment_files(ROOT, tracked_files(ROOT))):
         raise ValueError('Finalize and remove player changelog fragments before building a release')
