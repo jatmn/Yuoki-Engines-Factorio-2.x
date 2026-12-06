@@ -101,6 +101,17 @@ local function collect_miniloader_cargo(components)
   return cargo
 end
 
+local function has_external_wires(entity, assembly)
+  for _, connector in pairs(entity.get_wire_connectors(false)) do
+    for _, connection in ipairs(connector.connections) do
+      if not assembly[connection.target.owner.unit_number] then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 local function replace_miniloader(event)
   local player = game.get_player(event.player_index)
   local cursor = player and player.cursor_stack
@@ -150,9 +161,31 @@ local function replace_miniloader(event)
     name = { name .. "-i", name .. "-l", name .. "-turbo-l", name .. "-turbo-lf-l" },
   })
   local allowed = { [miniloader.unit_number] = true }
+  local previous_loader
   for _, component in ipairs(components) do
     allowed[component.unit_number] = true
+    if component.type == "loader-1x1" then
+      previous_loader = component
+    end
   end
+  if not previous_loader then
+    return
+  end
+
+  -- Redux wires its hidden entities to the visible inserter. Only connections
+  -- outside that assembly would leave a broken circuit after the swap.
+  local control = miniloader.get_control_behavior()
+  local controlled = control
+    and (control.circuit_enable_disable or control.circuit_set_filters or control.connect_to_logistic_network)
+  controlled = controlled or has_external_wires(miniloader, allowed)
+  for _, component in ipairs(components) do
+    controlled = controlled or has_external_wires(component, allowed)
+  end
+  if controlled then
+    player.create_local_flying_text({ position = position, text = { "yi-engines-message.miniloader-controlled" } })
+    return
+  end
+
   local layers = prototype.collision_mask.layers
   for _, entity in ipairs(surface.find_entities_filtered({ area = miniloader.bounding_box, collision_mask = layers })) do
     if not allowed[entity.unit_number] then
@@ -179,7 +212,8 @@ local function replace_miniloader(event)
   local loader = surface.create_entity({
     name = cursor.name,
     position = position,
-    direction = miniloader.direction,
+    direction = previous_loader.direction,
+    type = previous_loader.loader_type,
     quality = cursor.quality,
     force = player.force,
     fast_replace = true,
@@ -187,21 +221,26 @@ local function replace_miniloader(event)
   })
   if loader then
     cursor.count = cursor.count - 1
-    for index, item in ipairs(cargo) do
-      if not item.owner.valid then
-        local stack = inventory[index]
-        local remainder = stack.count - player.insert(stack)
-        if remainder > 0 then
-          stack.count = remainder
-          surface.spill_item_stack({ position = position, stack = stack, force = player.force, allow_belts = false })
-        end
+  end
+
+  -- Mining listeners run inside create_entity. Recover cargo from removed
+  -- components even if the new loader could not be placed.
+  for index, item in ipairs(cargo) do
+    if not item.owner.valid then
+      local stack = inventory[index]
+      local remainder = stack.count - player.insert(stack)
+      if remainder > 0 then
+        stack.count = remainder
+        surface.spill_item_stack({ position = position, stack = stack, force = player.force, allow_belts = false })
       end
     end
-    snap_transport_tube_loader(loader)
-    script.raise_script_built({ entity = loader })
   end
   if inventory then
     inventory.destroy()
+  end
+  if loader then
+    loader.update_connections()
+    script.raise_script_built({ entity = loader })
   end
 end
 
