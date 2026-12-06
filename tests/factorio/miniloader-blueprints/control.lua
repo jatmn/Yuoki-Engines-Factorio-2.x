@@ -2,6 +2,9 @@
 local yuoki = "ye_tranport_tube_green_loader"
 local redux = "hps__ml-fast-miniloader"
 local position = { x = 4.5, y = 3.5 }
+local cursor_position = { x = -4.5, y = 5.5 }
+local blueprint_position = { x = -8.5, y = 5.5 }
+local lab_name = "bpsb-lab-p-blueprints"
 
 local function prepare(surface)
   surface.request_to_generate_chunks(position, 2)
@@ -20,18 +23,31 @@ local function prepare(surface)
 end
 
 local function check_captured_ghost(player, surface)
-  local lab = game.create_surface("bpsb-lab-p-blueprints")
+  local lab = game.create_surface(lab_name)
   prepare(lab)
   player.set_controller({ type = defines.controllers.remote, position = position, surface = surface })
   player.cursor_ghost = { name = yuoki, quality = "normal" }
   player.build_from_cursor({ position = position })
-  local ghost = assert(surface.find_entity("entity-ghost", position))
+  local function capture()
+    local ghost = assert(surface.find_entity("entity-ghost", position))
+    player.clear_cursor()
+    local blueprint = player.cursor_stack
+    blueprint.set_stack({ name = "blueprint" })
+    blueprint.create_blueprint({ surface = surface, force = player.force, area = { { 4, 3 }, { 5, 4 } } })
+    ghost.destroy()
+    return blueprint
+  end
+  assert(capture().get_blueprint_entities()[1].name == yuoki, "Queued loader must use the native blueprint prototype")
+
+  -- A still-occupied tile can only hold the temporary ghost until its Redux
+  -- assembly is mined. Also exercise a script capture that bypasses the GUI.
+  local occupied =
+    assert(surface.create_entity({ name = redux, position = position, force = player.force, raise_built = true }))
   player.clear_cursor()
-  local blueprint = player.cursor_stack
-  blueprint.set_stack({ name = "blueprint" })
-  blueprint.create_blueprint({ surface = surface, force = player.force, area = { { 4, 3 }, { 5, 4 } } })
-  assert(blueprint.get_blueprint_entities()[1].name == yuoki, "A queued loader should blueprint as the native entity")
-  ghost.destroy()
+  player.cursor_ghost = { name = yuoki, quality = "normal" }
+  player.build_from_cursor({ position = position })
+  local blueprint = capture()
+  occupied.destroy({ raise_destroy = true })
 
   player.teleport(position, lab)
   local main =
@@ -42,6 +58,7 @@ local function check_captured_ghost(player, surface)
   belt.get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
   -- Factorio leaves this collision untouched when stamping a native loader blueprint.
   player.build_from_cursor({ position = position, build_mode = defines.build_mode.superforced })
+  assert(blueprint.get_blueprint_entities()[1].name == yuoki)
   assert(main.valid and main.held_stack.count == held and belt.valid)
   assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
   assert(lab.count_entities_filtered({ position = position, radius = 3, type = "item-entity" }) == 0)
@@ -60,7 +77,60 @@ local function supply_robot(player, surface)
   local port = build("roboport", { 3, -5 })
   port.energy = port.electric_buffer_size
   port.get_inventory(defines.inventory.roboport_robot).insert({ name = "construction-robot", count = 5 })
-  build("storage-chest", { 0.5, 1.5 }).insert({ name = redux, count = 1 })
+  local chest = build("storage-chest", { 0.5, 1.5 })
+  chest.insert({ name = redux, count = 1 })
+  chest.insert({ name = yuoki, count = 2 })
+end
+
+local function queue_loaders(player, surface)
+  local lab = game.surfaces[lab_name]
+  local function connections(s, pos)
+    local chest = s.create_entity({ name = "iron-chest", position = { pos.x, pos.y - 1 }, force = player.force })
+    chest.insert({ name = "iron-plate", count = 50 })
+    s.create_entity({
+      name = "transport-belt",
+      position = { pos.x, pos.y + 1 },
+      force = player.force,
+      direction = defines.direction.south,
+    })
+  end
+  connections(surface, cursor_position)
+  connections(surface, blueprint_position)
+  connections(lab, cursor_position)
+  local function place_from_cursor(s)
+    player.teleport(cursor_position, s)
+    player.clear_cursor()
+    player.cursor_ghost = { name = yuoki, quality = "normal" }
+    player.build_from_cursor({ position = cursor_position, direction = defines.direction.north })
+  end
+  place_from_cursor(surface)
+  player.clear_cursor()
+  local bp = player.cursor_stack
+  bp.set_stack({ name = "blueprint" })
+  local x, y = cursor_position.x, cursor_position.y
+  bp.create_blueprint({ surface = surface, force = player.force, area = { { x - 0.2, y - 0.2 }, { x + 0.2, y + 0.2 } } })
+  -- This copy has the exact same cursor ghost as its source, but its recorded
+  -- north-facing output must stay as designed at the second position.
+  bp.build_blueprint({
+    surface = surface,
+    force = player.force,
+    position = blueprint_position,
+    by_player = player,
+    raise_built = true,
+  })
+  place_from_cursor(lab)
+  player.teleport(position, surface)
+  player.clear_cursor()
+end
+
+local function check_cursor_output(surface)
+  local loader = assert(surface.find_entity(yuoki, cursor_position))
+  assert(loader.loader_type == "output" and loader.direction == defines.direction.south and loader.loader_container)
+  local belt = assert(loader.belt_neighbours.outputs[1])
+  assert(
+    belt.get_transport_line(1).get_item_count("iron-plate") + belt.get_transport_line(2).get_item_count("iron-plate")
+      > 0
+  )
 end
 
 script.on_event(defines.events.on_tick, function(event)
@@ -83,6 +153,7 @@ script.on_event(defines.events.on_tick, function(event)
     }))
     old.get_transport_line(2).force_insert_at(0.25, { name = "copper-plate" })
   elseif event.tick == 70 then
+    queue_loaders(player, surface)
     player.cursor_stack.set_stack({ name = "blueprint" })
     player.cursor_stack.set_blueprint_entities({
       {
@@ -104,6 +175,10 @@ script.on_event(defines.events.on_tick, function(event)
     player.build_from_cursor({ position = position, build_mode = defines.build_mode.superforced })
     assert(surface.find_entity("entity-ghost", position).ghost_name == redux)
   else
+    check_cursor_output(surface)
+    check_cursor_output(game.surfaces[lab_name])
+    local explicit = assert(surface.find_entity(yuoki, blueprint_position))
+    assert(explicit.direction == defines.direction.north and explicit.loader_type == "output")
     local main = assert(surface.find_entity(redux, position))
     local belt = assert(surface.find_entity(redux .. "-l", position))
     assert(

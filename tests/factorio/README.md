@@ -114,3 +114,5 @@ For blueprint and construction-robot coverage, copy
 `miniloader-blueprints/control.lua` to `WRITE_DATA/scenarios/miniloader-blueprints/control.lua`.
 Use the same mod set and run `--test-scenario miniloader-blueprints --test-ticks 1201`.
 Expect `MINILOADER_BLUEPRINTS: queued loader and configured robot replacement passed`.
+The fixture also verifies belt output after a robot or queued sandbox builds a cursor ghost,
+and checks that copying the ghost preserves the blueprint direction.

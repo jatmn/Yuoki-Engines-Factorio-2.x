@@ -1,6 +1,7 @@
 -- luacheck: globals script game storage prototypes
 local distance = require("util").distance
 local M = {}
+local cursor_order_tag = "yi_engines_cursor_order"
 
 local function position_key(surface, position)
   return surface.index .. ":" .. math.floor(position.x) .. ":" .. math.floor(position.y)
@@ -212,8 +213,94 @@ function M.register(loaders, snap)
     placers[name .. "-placement"] = name
   end
 
+  -- A pending demolition can keep the native ghost from fitting over Redux's
+  -- hidden belt. Blueprints should still describe the finished Yuoki loader.
+  local function prepare_blueprint(blueprint, player)
+    if not (blueprint and blueprint.valid) then
+      return
+    end
+    local record = blueprint.object_name == "LuaRecord"
+    if record then
+      if blueprint.type ~= "blueprint" or (not player and not blueprint.valid_for_write) then
+        return
+      end
+    elseif not blueprint.valid_for_read or not blueprint.is_blueprint then
+      return
+    end
+    if not blueprint.is_blueprint_setup() then
+      return
+    end
+    for _, item in pairs(blueprint.cost_to_build) do
+      if loaders[item.name] then
+        local entries = blueprint.get_blueprint_entities()
+        local changed = false
+        for index, entry in ipairs(entries) do
+          local native = placers[entry.name]
+          if native then
+            entry.name = native
+            entry.variation = nil
+            entry.type = "output"
+            changed = true
+          end
+          if loaders[entry.name] and entry.tags and entry.tags[cursor_order_tag] then
+            entry.tags[cursor_order_tag] = nil
+            if not player then
+              blueprint.set_blueprint_entity_tag(index, cursor_order_tag, nil)
+            end
+          end
+        end
+        if changed then
+          if record and player then
+            -- Stamp a temporary copy so an imported library record stays intact.
+            local encoded = blueprint.export_record()
+            player.clear_cursor()
+            blueprint = player.cursor_stack
+            if blueprint.import_stack(encoded) ~= 0 then
+              return
+            end
+            player.cursor_stack_temporary = true
+          end
+          blueprint.set_blueprint_entities(entries, false)
+        end
+        return
+      end
+    end
+  end
+
+  local function cursor_blueprint(player)
+    local record = player.cursor_record
+    if record then
+      while record and record.type == "blueprint-book" do
+        record = record.get_selected_record(player)
+      end
+      return record and record.type == "blueprint" and record
+    end
+    local stack = player.cursor_stack
+    while stack and stack.valid_for_read and stack.is_blueprint_book and stack.active_index do
+      stack = stack.get_inventory(defines.inventory.item_main)[stack.active_index]
+    end
+    return stack and stack.valid_for_read and stack.is_blueprint and stack
+  end
+
+  if next(registry) then
+    script.on_event(defines.events.on_player_setup_blueprint, function(event)
+      prepare_blueprint(event.record or event.stack or cursor_blueprint(game.get_player(event.player_index)))
+    end)
+    script.on_event(defines.events.on_player_configured_blueprint, function(event)
+      prepare_blueprint(cursor_blueprint(game.get_player(event.player_index)))
+    end)
+  end
+
   local function pre_build(event)
     local p = game.get_player(event.player_index)
+    -- Script-created blueprints can bypass the player capture events.
+    if event.build_mode == defines.build_mode.superforced and p.is_cursor_blueprint() then
+      local automatic = settings.global["bpsb-god-building"]
+      if automatic and automatic.value and p.surface.name:match("^bpsb%-lab%-[pf]%-") then
+        prepare_blueprint(cursor_blueprint(p), p)
+      end
+      return
+    end
     local cursor = p.cursor_stack
     local item = cursor and cursor.valid_for_read and cursor.prototype or p.cursor_ghost and p.cursor_ghost.name
     local result = item and item.place_result
@@ -334,6 +421,15 @@ function M.register(loaders, snap)
     local ghost = entity.type == "entity-ghost"
     if ghost then
       name = entity.ghost_name
+      if loaders[name] then
+        -- Scripted blueprint copies can carry the source ghost's tags.
+        local tags = entity.tags
+        if tags and tags[cursor_order_tag] and tags[cursor_order_tag] ~= entity.unit_number then
+          tags[cursor_order_tag] = nil
+          entity.tags = tags
+        end
+        return
+      end
     end
 
     local key = position_key(entity.surface, entity.position)
@@ -372,6 +468,13 @@ function M.register(loaders, snap)
           player = event.player_index or entity.last_user,
         })
         if order then
+          -- A copied blueprint can carry ghost tags. Only the outstanding order
+          -- at its original tile should snap when an actual loader is built.
+          script.register_on_object_destroyed(order)
+          local id = order.unit_number
+          storage.loader_cursor_orders = storage.loader_cursor_orders or {}
+          storage.loader_cursor_orders[id] = key
+          order.tags = { [cursor_order_tag] = id }
           local source = order.surface.find_entities_filtered({
             position = order.position,
             force = order.force,
@@ -430,11 +533,17 @@ function M.register(loaders, snap)
       end
     elseif loaders[name] then
       belt = entity
+      local id = event.tags and event.tags[cursor_order_tag]
+      local pending = storage.loader_cursor_orders
+      local from_cursor = id and pending and pending[id] == key
+      if from_cursor then
+        pending[id] = nil
+      end
       if from_redux then
         belt.loader_type = swap.mode
         belt.direction = swap.direction
         belt.update_connections()
-      elseif event.name == defines.events.on_built_entity then
+      elseif from_cursor or event.name == defines.events.on_built_entity then
         snap(belt)
       end
     elseif swap then
@@ -489,6 +598,7 @@ function M.register(loaders, snap)
   local mine_filters = {}
   for name in pairs(loaders) do
     build_filters[#build_filters + 1] = { filter = "name", name = name }
+    build_filters[#build_filters + 1] = { filter = "ghost_name", name = name }
     mine_filters[#mine_filters + 1] = { filter = "name", name = name }
   end
   for name in pairs(placers) do
@@ -529,6 +639,12 @@ function M.register(loaders, snap)
     end
   end)
   script.on_event(defines.events.on_object_destroyed, function(event)
+    if storage.loader_cursor_orders and event.type == defines.target_type.entity then
+      storage.loader_cursor_orders[event.useful_id] = nil
+      if not next(storage.loader_cursor_orders) then
+        storage.loader_cursor_orders = nil
+      end
+    end
     local key = storage.loader_ghosts and storage.loader_ghosts[event.registration_number]
     if key then
       recover(key, storage.loader_swaps[key])
