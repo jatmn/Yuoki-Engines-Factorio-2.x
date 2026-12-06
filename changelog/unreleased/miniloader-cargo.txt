@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Transport tube loaders and Miniloader (Redux) loaders can now fast-replace one another with the normal build cursor. Items in transit stay on the replacement, including when building in Blueprint Sandboxes.

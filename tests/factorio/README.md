@@ -92,3 +92,40 @@ naming schemes, a previously recorded migration, selected recipe and machine
 quality, and exact rare item counts. The negative control must fail on the
 baseline package. These are actual 2.1.24 saves seeded with historical names,
 not native saves produced by an older Factorio executable.
+
+## Miniloader fast replacement
+
+Enable Miniloader (Redux) and Blueprint Sandboxes alongside Yuoki and Engines.
+Copy `miniloader/control.lua` to `WRITE_DATA/scenarios/miniloader/control.lua`.
+Run once with base and once with Space Age and Quality enabled.
+
+```sh
+"$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" \
+  --test-scenario miniloader --test-ticks 120
+```
+
+Expect `MINILOADER_CARGO: 16 cursor swaps passed`. The scenario uses physical
+items and the sandbox remote cursor to replace loaded Fast and Express
+miniloaders with both Yuoki tiers and back. It checks the placement preview,
+item consumption, both lanes, both inserter hands, tool wear, and ground items.
+Validated with Factorio 2.1.26, Miniloader (Redux) 2.2.4 and Blueprint Sandboxes 3.3.0.
+
+For blueprint and construction-robot coverage, copy
+`miniloader-blueprints/control.lua` to `WRITE_DATA/scenarios/miniloader-blueprints/control.lua`.
+Use the same mod set and run `--test-scenario miniloader-blueprints --test-ticks 1201`.
+Expect `MINILOADER_BLUEPRINTS: queued loader and configured robot replacement passed`.
+The fixture also verifies belt output after a robot or queued sandbox builds a cursor ghost,
+and checks that copying the ghost preserves the blueprint direction.
+
+For the platform hub regression, enable Space Age and copy
+`miniloader-platform/control.lua` to `WRITE_DATA/scenarios/miniloader-platform/control.lua`.
+Run the following command on Factorio 2.1.20 and a newer supported version.
+
+```sh
+"$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" --scenario2map miniloader-platform
+```
+
+Expect `MINILOADER_PLATFORM: all three blueprint snap modes passed`. This fixture calls the
+capture handler on a blueprint of a real platform hub and a pending Yuoki loader. It checks
+the exported entity positions, configured hub requests and snap settings with the hub’s
+automatic construction requests both enabled and disabled.
