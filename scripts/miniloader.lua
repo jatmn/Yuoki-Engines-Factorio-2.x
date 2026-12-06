@@ -154,6 +154,27 @@ local function recover(key, swap)
   forget(key)
 end
 
+local function cancel_placement(entity, item, event)
+  local surface, position = entity.surface, entity.position
+  local refund = { name = item, quality = entity.quality.name }
+  local pickup_force = event.robot and entity.force
+  entity.destroy()
+
+  local builder
+  if event.consumed_items and event.consumed_items.get_item_count(refund) > 0 then
+    builder = game.get_player(event.player_index)
+  elseif event.platform then
+    builder = event.platform.valid and event.platform.hub
+  elseif not pickup_force then
+    -- Script revival can build a placer without consuming an item.
+    return
+  end
+  if not (builder and builder.valid and builder.insert(refund) == 1) then
+    -- Construction robots finish consuming their carried stack after this event.
+    surface.spill_item_stack({ position = position, stack = refund, force = pickup_force, allow_belts = false })
+  end
+end
+
 local function expire(event)
   for key in pairs(storage.loader_expiring) do
     local swap = storage.loader_swaps[key]
@@ -313,30 +334,27 @@ function M.register(loaders, snap)
         end
         if changed then
           if record and player then
-            -- Stamp a temporary copy so an imported library record stays intact.
-            local encoded = blueprint.export_record()
-            player.clear_cursor()
-            blueprint = player.cursor_stack
-            if blueprint.import_stack(encoded) ~= 0 then
-              return
+            -- Prepare the stamp before replacing the selected library record in the cursor.
+            local inventory = game.create_inventory(1)
+            local copy = inventory[1]
+            if copy.import_stack(blueprint.export_record()) == 0 then
+              set_blueprint_entities(copy, entries)
+              if player.clear_cursor() then
+                player.cursor_stack.swap_stack(copy)
+                player.cursor_stack_temporary = true
+              end
             end
-            player.cursor_stack_temporary = true
+            inventory.destroy()
+          else
+            set_blueprint_entities(blueprint, entries)
           end
-          set_blueprint_entities(blueprint, entries)
         end
         return
       end
     end
   end
 
-  local function cursor_blueprint(player)
-    local record = player.cursor_record
-    if record then
-      while record and record.type == "blueprint-book" do
-        record = record.get_selected_record(player)
-      end
-      return record and record.type == "blueprint" and record
-    end
+  local function cursor_blueprint_stack(player)
     local stack = player.cursor_stack
     while stack and stack.valid_for_read and stack.is_blueprint_book and stack.active_index do
       stack = stack.get_inventory(defines.inventory.item_main)[stack.active_index]
@@ -344,12 +362,24 @@ function M.register(loaders, snap)
     return stack and stack.valid_for_read and stack.is_blueprint and stack
   end
 
+  local function cursor_blueprint(player)
+    local record = player.cursor_record
+    if not record then
+      return cursor_blueprint_stack(player)
+    end
+    while record and record.type == "blueprint-book" do
+      record = record.get_selected_record(player)
+    end
+    return record and record.type == "blueprint" and record
+  end
+
   if next(registry) then
     script.on_event(defines.events.on_player_setup_blueprint, function(event)
-      prepare_blueprint(event.record or event.stack or cursor_blueprint(game.get_player(event.player_index)))
+      -- The setup event supplies the record the player is explicitly reassigning.
+      prepare_blueprint(event.record or event.stack or cursor_blueprint_stack(game.get_player(event.player_index)))
     end)
     script.on_event(defines.events.on_player_configured_blueprint, function(event)
-      prepare_blueprint(cursor_blueprint(game.get_player(event.player_index)))
+      prepare_blueprint(cursor_blueprint_stack(game.get_player(event.player_index)))
     end)
   end
 
@@ -554,6 +584,7 @@ function M.register(loaders, snap)
       end
       return
     end
+    local matching_swap = swap
     if swap and swap.old.valid then
       swap = nil
     end
@@ -576,6 +607,10 @@ function M.register(loaders, snap)
       local health = entity.health / entity.max_health
       belt = entity.surface.create_entity(args)
       if not belt then
+        if matching_swap and not (matching_swap.ghost and matching_swap.ghost.valid) then
+          recover(key, matching_swap)
+        end
+        cancel_placement(entity, native, event)
         return
       end
       entity.destroy()
@@ -652,6 +687,7 @@ function M.register(loaders, snap)
       forget(key)
     end
     if native then
+      -- The engine build event announced the proxy. Notify mods of the final loader.
       script.raise_script_built({ entity = belt })
     end
   end

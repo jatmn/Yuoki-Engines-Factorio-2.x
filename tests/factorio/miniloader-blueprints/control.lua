@@ -4,6 +4,7 @@ local redux = "hps__ml-fast-miniloader"
 local position = { x = 4.5, y = 3.5 }
 local cursor_position = { x = -4.5, y = 5.5 }
 local blueprint_position = { x = -8.5, y = 5.5 }
+local blocked_position = { x = 9.5, y = 5.5 }
 local lab_name = "bpsb-lab-p-blueprints"
 
 local function prepare(surface)
@@ -99,7 +100,17 @@ local function supply_robot(player, surface)
   port.get_inventory(defines.inventory.roboport_robot).insert({ name = "construction-robot", count = 5 })
   local chest = build("storage-chest", { 0.5, 1.5 })
   chest.insert({ name = redux, count = 1 })
-  chest.insert({ name = yuoki, count = 2 })
+  chest.insert({ name = yuoki, count = 3 })
+
+  -- A saved placement ghost can reach a robot with no visible Redux loader
+  -- for the engine to fast-replace.
+  build(redux .. "-l", blocked_position)
+  assert(surface.create_entity({
+    name = "entity-ghost",
+    inner_name = yuoki .. "-placement",
+    position = blocked_position,
+    force = player.force,
+  }))
 end
 
 local function queue_loaders(player, surface)
@@ -206,6 +217,12 @@ script.on_event(defines.events.on_tick, function(event)
     )
     assert(belt.get_transport_line(2).get_item_count("copper-plate") == 1)
     assert(surface.count_entities_filtered({ position = position, radius = 4, type = "item-entity" }) == 0)
+    assert(surface.find_entity(redux .. "-l", blocked_position))
+    assert(not surface.find_entity("entity-ghost", blocked_position), "Robot did not attempt the blocked build")
+    assert(not surface.find_entity(yuoki .. "-placement", blocked_position), "Robot left an inert proxy")
+    local storage_chest = assert(surface.find_entity("storage-chest", { 0.5, 1.5 }))
+    -- One loader came from the old Yuoki build and one from the failed placement.
+    assert(storage_chest.logistic_network.get_item_count(yuoki) == 2, "Robot did not return the build item")
     log("MINILOADER_BLUEPRINTS: queued loader and configured robot replacement passed")
     script.finish_test(true)
   end

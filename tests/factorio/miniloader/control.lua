@@ -91,6 +91,28 @@ local function check_swap(player, surface, position, redux_name, target, ghost, 
   assert((ghost and player.cursor_ghost.name.name == redux_name) or player.cursor_stack.count == 1)
 end
 
+local function check_rejected_placement(player, quality)
+  local surface = player.surface
+  local name = "ye_tranport_tube_green_loader"
+  local position = assert(surface.find_non_colliding_position("transport-belt", player.position, 5, 0.5, true))
+  local placement = { position = position, direction = defines.direction.north }
+  local blocker = assert(surface.create_entity({
+    name = "hps__ml-fast-miniloader-l",
+    position = position,
+    force = player.force,
+  }))
+  local item = { name = name, quality = quality }
+  player.cursor_stack.set_stack({ name = name, quality = quality, count = 2 })
+  local inventory = player.get_main_inventory()
+  local original = inventory.get_item_count(item) + player.cursor_stack.count
+  assert(player.can_build_from_cursor(placement), "The proxy must reach the failed native conversion")
+  player.build_from_cursor(placement)
+  assert(blocker.valid and not surface.find_entity(name, position))
+  assert(not surface.find_entity(name .. "-placement", position), "Rejected placement left an inert proxy")
+  assert(inventory.get_item_count(item) + player.cursor_stack.count == original, "Rejected placement consumed the item")
+  assert(surface.count_entities_filtered({ position = position, radius = 5, type = "item-entity" }) == 0)
+end
+
 script.on_event(defines.events.on_tick, function(event)
   if event.tick ~= 3 then
     return
@@ -119,7 +141,10 @@ script.on_event(defines.events.on_tick, function(event)
         )
       end
     end
+    if not ghost then
+      check_rejected_placement(player, quality)
+    end
   end
-  log("MINILOADER_CARGO: 16 cursor swaps passed")
+  log("MINILOADER_CARGO: 16 cursor swaps passed, plus failed placement rollback")
   script.finish_test(true)
 end)
