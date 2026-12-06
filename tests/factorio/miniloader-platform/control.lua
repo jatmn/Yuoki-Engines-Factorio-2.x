@@ -28,7 +28,7 @@ script.on_init(function()
   }))
   local inventory = game.create_inventory(1)
   local blueprint = inventory[1]
-  for _, mode in ipairs({ "off", "relative", "absolute" }) do
+  local function check_capture(mode)
     blueprint.set_stack({ name = "blueprint" })
     blueprint.create_blueprint({
       surface = platform.surface,
@@ -49,7 +49,10 @@ script.on_init(function()
     local included = {}
     for _, entry in ipairs(expected.entities) do
       included[entry.name] = true
-      if entry.name == placer then
+      if entry.name == hub.name then
+        local section = entry.request_filters.sections[hub.request_missing_construction_materials and 2 or 1]
+        assert(section.group == "Platform supplies" and section.filters[1].count == 100)
+      elseif entry.name == placer then
         entry.name = loader
         entry.variation = nil
         entry.type = "output"
@@ -58,6 +61,12 @@ script.on_init(function()
     assert(included[hub.name] and included[placer])
     capture({ stack = blueprint })
     assert(serpent.line(snapshot(blueprint), { sortkeys = true }) == serpent.line(expected, { sortkeys = true }), mode)
+  end
+  for _, automatic in ipairs({ true, false }) do
+    hub.request_missing_construction_materials = automatic
+    for _, mode in ipairs({ "off", "relative", "absolute" }) do
+      check_capture(mode)
+    end
   end
   inventory.destroy()
   log("MINILOADER_PLATFORM: all three blueprint snap modes passed")

@@ -127,4 +127,5 @@ Run the following command on Factorio 2.1.20 and a newer supported version.
 
 Expect `MINILOADER_PLATFORM: all three blueprint snap modes passed`. This fixture calls the
 capture handler on a blueprint of a real platform hub and a pending Yuoki loader. It checks
-the exported entity positions, configured hub requests and snap settings.
+the exported entity positions, configured hub requests and snap settings with the hub’s
+automatic construction requests both enabled and disabled.

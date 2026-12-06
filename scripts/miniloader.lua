@@ -296,9 +296,9 @@ function M.register(loaders, snap)
             entry.type = "output"
             changed = true
           end
-          -- Factorio recreates the hub's automatic first logistics section on write.
+          -- Factorio recreates section 1 only when the hub requests missing construction materials.
           local requests = entry.request_filters
-          if requests and requests.sections and prototypes.entity[entry.name].type == "space-platform-hub" then
+          if entry.request_missing_construction_materials and requests and requests.sections then
             table.remove(requests.sections, 1)
             for _, section in ipairs(requests.sections) do
               section.index = section.index - 1
