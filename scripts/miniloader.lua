@@ -298,7 +298,7 @@ function M.register(loaders, snap)
           old.surface.find_entities_filtered({ position = old.position, force = old.force, type = "entity-ghost" })
         )
       do
-        if placers[candidate.ghost_name] or registry[candidate.ghost_name] then
+        if placers[candidate.ghost_name] or loaders[candidate.ghost_name] or registry[candidate.ghost_name] then
           ghost = candidate
           target = candidate.ghost_prototype
           quality = candidate.quality
@@ -306,7 +306,10 @@ function M.register(loaders, snap)
         end
       end
     end
-    if not target or not (placers[target.name] or loaders[old.name] and registry[target.name]) then
+    if
+      not target
+      or not (placers[target.name] or (ghost and loaders[target.name]) or (loaders[old.name] and registry[target.name]))
+    then
       return
     end
     local belt, hands = assembly(old)
@@ -332,12 +335,7 @@ function M.register(loaders, snap)
     if ghost then
       name = entity.ghost_name
     end
-    if not (placers[name] or registry[name]) then
-      if event.name == defines.events.on_built_entity then
-        snap(entity)
-      end
-      return
-    end
+
     local key = position_key(entity.surface, entity.position)
     local swap = storage.loader_swaps and storage.loader_swaps[key]
     if
@@ -361,6 +359,33 @@ function M.register(loaders, snap)
         if not swap.old.valid and entity.valid then
           entity.silent_revive({ raise_revive = true })
         end
+      elseif placers[name] then
+        -- Construction orders and blueprints use the real loader prototype.
+        -- Only the initial cursor placement needs the Redux collision mask.
+        local order = entity.surface.create_entity({
+          name = "entity-ghost",
+          inner_name = placers[name],
+          position = entity.position,
+          direction = entity.direction,
+          force = entity.force,
+          quality = entity.quality,
+          player = event.player_index or entity.last_user,
+        })
+        if order then
+          local source = order.surface.find_entities_filtered({
+            position = order.position,
+            force = order.force,
+            type = "loader-1x1",
+            limit = 1,
+          })[1]
+          if source and loaders[source.name] then
+            order.copy_settings(source)
+          end
+          if entity.valid then
+            entity.destroy()
+          end
+          script.raise_script_built({ entity = order })
+        end
       end
       return
     end
@@ -369,10 +394,9 @@ function M.register(loaders, snap)
     end
     local native = placers[name]
     local belt
+    local from_redux = swap and not swap.filters
     if native then
-      local surface = entity.surface
       -- Native tier changes follow the cursor and snap like ordinary Yuoki builds.
-      local from_redux = swap and not swap.filters
       local args = {
         name = native,
         position = entity.position,
@@ -385,7 +409,7 @@ function M.register(loaders, snap)
       }
       local user = entity.last_user
       local health = entity.health / entity.max_health
-      belt = surface.create_entity(args)
+      belt = entity.surface.create_entity(args)
       if not belt then
         return
       end
@@ -404,9 +428,20 @@ function M.register(loaders, snap)
       if not from_redux then
         snap(belt)
       end
+    elseif loaders[name] then
+      belt = entity
+      if from_redux then
+        belt.loader_type = swap.mode
+        belt.direction = swap.direction
+        belt.update_connections()
+      elseif event.name == defines.events.on_built_entity then
+        snap(belt)
+      end
     elseif swap then
       belt = assembly(entity)
-      if belt and (belt.loader_type ~= swap.mode or belt.direction ~= swap.direction) then
+      -- A Redux blueprint has already applied its explicit orientation, filters and controls.
+      local configured = event.tags and event.tags.ml_config
+      if belt and not configured and (belt.loader_type ~= swap.mode or belt.direction ~= swap.direction) then
         -- Apply Redux's blueprint tags so its inserter vectors and operating
         -- mode agree with the original belt, even for a perpendicular cursor.
         local direction = swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction

@@ -109,3 +109,8 @@ items and the sandbox remote cursor to replace loaded Fast and Express
 miniloaders with both Yuoki tiers and back. It checks the placement preview,
 item consumption, both lanes, both inserter hands, tool wear, and ground items.
 Validated with Factorio 2.1.26, Miniloader (Redux) 2.2.4 and Blueprint Sandboxes 3.3.0.
+
+For blueprint and construction-robot coverage, copy
+`miniloader-blueprints/control.lua` to `WRITE_DATA/scenarios/miniloader-blueprints/control.lua`.
+Use the same mod set and run `--test-scenario miniloader-blueprints --test-ticks 1201`.
+Expect `MINILOADER_BLUEPRINTS: queued loader and configured robot replacement passed`.
