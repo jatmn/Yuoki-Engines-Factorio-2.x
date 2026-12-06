@@ -112,21 +112,43 @@ local function has_external_wires(entity, assembly)
   return false
 end
 
+local function is_blueprint_sandbox(surface)
+  local automatic_building = settings.global["bpsb-god-building"]
+  return script.active_mods["blueprint-sandboxes"]
+    and automatic_building
+    and automatic_building.value
+    and surface.name:match("^bpsb%-lab%-[pf]%-")
+end
+
 local function replace_miniloader(event)
   local player = game.get_player(event.player_index)
-  local cursor = player and player.cursor_stack
-  if event.in_gui or not (cursor and cursor.valid_for_read and LOADER_NAMES[cursor.name]) then
-    return
-  end
-  if
-    player.controller_type == defines.controllers.remote
-    or (player.permission_group and not player.permission_group.allows_action(defines.input_action.build))
-    or not player.force.is_quality_unlocked(cursor.quality)
-  then
+  if event.in_gui or not player then
     return
   end
 
   local surface = player.surface
+  local cursor = player.cursor_stack
+  local ghost
+  if player.controller_type == defines.controllers.remote then
+    -- Blueprint Sandboxes builds from ghost selections in Remote view.
+    if not is_blueprint_sandbox(surface) or not player.cursor_ghost then
+      return
+    end
+    ghost = player.cursor_ghost
+  elseif not (cursor and cursor.valid_for_read) then
+    return
+  end
+
+  local loader_name = ghost and ghost.name.name or cursor.name
+  local quality = ghost and ghost.quality or cursor.quality
+  if
+    not LOADER_NAMES[loader_name]
+    or (player.permission_group and not player.permission_group.allows_action(defines.input_action.build))
+    or not player.force.is_quality_unlocked(quality)
+  then
+    return
+  end
+
   local position = { x = math.floor(event.cursor_position.x) + 0.5, y = math.floor(event.cursor_position.y) + 0.5 }
   local miniloader
   local registered = prototypes.mod_data["miniloader"]
@@ -141,9 +163,9 @@ local function replace_miniloader(event)
       break
     end
   end
-  local prototype = prototypes.entity[cursor.name]
+  local prototype = prototypes.entity[loader_name]
   if
-    not (miniloader and miniloader.minable and player.can_reach_entity(miniloader))
+    not (miniloader and miniloader.minable and (ghost or player.can_reach_entity(miniloader)))
     or prototype.fast_replaceable_group ~= miniloader.prototype.fast_replaceable_group
   then
     return
@@ -210,16 +232,16 @@ local function replace_miniloader(event)
     end
   end
   local loader = surface.create_entity({
-    name = cursor.name,
+    name = loader_name,
     position = position,
     direction = previous_loader.direction,
     type = previous_loader.loader_type,
-    quality = cursor.quality,
+    quality = quality,
     force = player.force,
     fast_replace = true,
     player = player,
   })
-  if loader then
+  if loader and not ghost then
     cursor.count = cursor.count - 1
   end
 
@@ -228,10 +250,19 @@ local function replace_miniloader(event)
   for index, item in ipairs(cargo) do
     if not item.owner.valid then
       local stack = inventory[index]
-      local remainder = stack.count - player.insert(stack)
+      local remainder = stack.count
+      if not ghost then
+        remainder = remainder - player.insert(stack)
+      end
       if remainder > 0 then
         stack.count = remainder
-        surface.spill_item_stack({ position = position, stack = stack, force = player.force, allow_belts = false })
+        -- Blueprint Sandboxes instantly removes items marked for deconstruction.
+        surface.spill_item_stack({
+          position = position,
+          stack = stack,
+          force = not ghost and player.force or nil,
+          allow_belts = false,
+        })
       end
     end
   end
