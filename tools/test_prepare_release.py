@@ -77,6 +77,14 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue((self.output / 'yi_engines_1.3.2.zip').exists())
 
     def test_release_branch_finalization_and_refresh(self):
+        capture = 'Remember the previous release proposal'
+        workflow = (Path(__file__).resolve().parents[1] /
+                    '.github/workflows/release-please.yml').read_text()
+        self.assertLess(
+            workflow.index(f'      - name: {capture}'),
+            workflow.index('      - uses: googleapis/release-please-action@',
+                           workflow.index('          skip-github-pull-request: true')),
+        )
         self.git('config', 'user.name', 'Release fixture')
         self.git('config', 'user.email', 'release@example.invalid')
         self.git('branch', '-M', 'main')
@@ -94,11 +102,22 @@ class ReleaseTests(unittest.TestCase):
         cli = self.workspace / 'gh'
         cli.write_text('#!/bin/sh\nprintf "%s\\n" "$RELEASE_HEAD"\n')
         cli.chmod(0o755)
+        clock = self.workspace / 'date'
+        clock.write_text('#!/bin/sh\nprintf "%s\\n" "$PREPARATION_DATE"\n')
+        clock.chmod(0o755)
         env = {
             **os.environ, 'PATH': str(self.workspace) + os.pathsep + os.environ['PATH'],
             'RELEASE_BRANCH': branch, 'RUNNER_TEMP': str(runner),
             'GITHUB_OUTPUT': str(runner / 'outputs'),
         }
+
+        def run_step(name):
+            script = textwrap.dedent(self.workflow_step(name).split('        run: |\n', 1)[1])
+            result = subprocess.run(
+                ['bash', '-e', '-o', 'pipefail', '-c', script], cwd=self.root,
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
 
         for refresh in (False, True):
             with self.subTest(refresh=refresh):
@@ -108,6 +127,9 @@ class ReleaseTests(unittest.TestCase):
                     fragment.unlink()
                     self.git('commit', '-qam', 'style: withdraw the note')
                 env['GITHUB_SHA'] = self.git('rev-parse', 'HEAD').decode().strip()
+                env['PREPARATION_DATE'] = '2026-11-01' if refresh else '2026-10-31'
+                self.git('fetch', '-q', 'origin')
+                run_step(capture)
                 self.git('switch', '-qC', branch)
                 info_path = self.root / 'info.json'
                 info = json.loads(info_path.read_text())
@@ -123,32 +145,20 @@ class ReleaseTests(unittest.TestCase):
                 self.git('switch', '-q', 'main')
                 path = runner / 'outputs'
                 path.write_text('')
-                for step in ('Finalize player notes on the verified release branch',
-                             'Push finalized player notes'):
-                    script = textwrap.dedent(self.workflow_step(step).split('        run: |\n', 1)[1])
-                    result = subprocess.run(
-                        ['bash', '-e', '-o', 'pipefail', '-c', script], cwd=self.root,
-                        env=env, capture_output=True, text=True,
-                    )
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    if step.startswith('Finalize'):
-                        env['EXPECTED_HEAD'] = path.read_text().strip().split('=', 1)[1]
-                        self.assertEqual(env['EXPECTED_HEAD'], env['RELEASE_HEAD'])
+                run_step('Finalize player notes on the verified release branch')
+                env['EXPECTED_HEAD'] = path.read_text().strip().split('=', 1)[1]
+                self.assertEqual(env['EXPECTED_HEAD'], env['RELEASE_HEAD'])
+                run_step('Push finalized player notes')
                 release = runner / 'release-pr'
                 final = (release / 'changelog.txt').read_text()
                 self.assertTrue(final.endswith(self.changelog))
                 self.assertFalse((release / fragment.relative_to(self.root)).exists())
-                self.assertIn('Version: 1.3.2\nDate: ', final)
+                self.assertIn('Version: 1.3.2\nDate: 2026-10-31\n', final)
                 if refresh:
                     self.assertIn('    - No player-facing changes.\n', final)
                     self.assertNotIn('Restored more graphics.', final)
-                    self.assertIn('Date: 2026-10-31\n', final)
                 else:
                     self.assertIn('    - Restored more graphics.\n', final)
-                    # Model the previous proposal captured before Release Please resets the branch.
-                    lines = final.splitlines(keepends=True)
-                    lines[2] = 'Date: 2026-10-31\n'
-                    (runner / 'previous-changelog.txt').write_text(''.join(lines))
                 self.assertEqual(
                     self.git('ls-remote', 'origin', f'refs/heads/{branch}').split()[0],
                     subprocess.check_output(['git', '-C', str(release), 'rev-parse', 'HEAD']).strip(),

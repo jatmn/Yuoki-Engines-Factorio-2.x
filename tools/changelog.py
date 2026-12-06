@@ -7,6 +7,7 @@ import subprocess
 
 SEPARATOR = '-' * 99 + '\n'
 FRAGMENTS = 'changelog/unreleased/'
+MAX_VERSION_COMPONENT = 65535
 CATEGORY_ORDER = (
     'Major Features', 'Features', 'Minor Features', 'Graphics', 'Sounds', 'Optimizations',
     'Balancing', 'Combat', 'Circuit Network', 'Changes', 'Bugfixes', 'Modding', 'Scripting',
@@ -18,9 +19,20 @@ def version_parts(version):
     if not isinstance(version, str) or not re.fullmatch(r'(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){2}', version):
         raise ValueError('Expected a three-component numeric version within Factorio limits')
     parts = tuple(int(part) for part in version.split('.'))
-    if max(parts) > 65535 or parts == (0, 0, 0):
+    if max(parts) > MAX_VERSION_COMPONENT or parts == (0, 0, 0):
         raise ValueError('Version is outside Factorio limits')
     return parts
+
+
+def next_snapshot_version(parts):
+    major, minor, patch = parts
+    if patch < MAX_VERSION_COMPONENT:
+        return f'{major}.{minor}.{patch + 1}'
+    if minor < MAX_VERSION_COMPONENT:
+        return f'{major}.{minor + 1}.0'
+    if major < MAX_VERSION_COMPONENT:
+        return f'{major + 1}.0.0'
+    raise ValueError('No higher Factorio version is available for a development snapshot')
 
 
 def tracked_files(root):

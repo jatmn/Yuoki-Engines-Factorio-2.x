@@ -116,6 +116,29 @@ class PackageSourceTests(unittest.TestCase):
                 self.assertIn('fix.txt:', built.stderr)
                 self.assertEqual(list(self.output.iterdir()), [])
 
+    def test_snapshot_version_carries_into_the_next_available_component(self):
+        fragment = self.root / 'changelog/unreleased/fix.txt'
+        fragment.parent.mkdir(parents=True)
+        fragment.write_text('  Bugfixes:\n    - Fixed an issue.\n')
+        self.git('add', 'changelog/unreleased')
+        for published, snapshot in (('1.2.65535', '1.3.0'), ('1.65535.65535', '2.0.0')):
+            with self.subTest(published=published):
+                info = json.loads(self.sources['info.json'])
+                (self.root / 'info.json').write_text(json.dumps({**info, 'version': published}))
+                history = self.sources['changelog.txt'].replace('1.2.9', published)
+                (self.root / 'changelog.txt').write_text(history)
+                built = self.tool('package.py')
+                self.assertEqual(built.returncode, 0, built.stderr)
+                validated = self.tool('validate_package.py')
+                self.assertEqual(validated.returncode, 0, validated.stderr)
+                root = f'yi_engines_{snapshot}'
+                with zipfile.ZipFile(self.output / f'{root}.zip') as package:
+                    self.assertEqual(json.loads(package.read(f'{root}/info.json'))['version'], snapshot)
+                    text = package.read(f'{root}/changelog.txt').decode()
+                    self.assertIn(f'Version: {snapshot}\n  Bugfixes:\n    - Fixed an issue.\n', text)
+                    self.assertTrue(text.endswith(history))
+                self.assertEqual(json.loads((self.root / 'info.json').read_text())['version'], published)
+
     def test_duplicate_fragment_lines_fail_before_build(self):
         fragments = self.root / 'changelog/unreleased'
         fragments.mkdir(parents=True)

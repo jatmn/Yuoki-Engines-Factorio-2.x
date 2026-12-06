@@ -8,7 +8,10 @@ import re
 import stat
 import zipfile
 
-from changelog import collect, fragment_files, section, tracked_files, validate_latest_section, version_parts
+from changelog import (
+    collect, fragment_files, next_snapshot_version, section, tracked_files, validate_latest_section,
+    version_parts,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,7 +33,7 @@ def package_inputs():
     for key, pattern in [('name', r'[A-Za-z0-9_-]+'), ('version', r'\d+\.\d+\.\d+')]:
         if not isinstance(info.get(key), str) or not re.fullmatch(pattern, info[key]):
             raise ValueError(f'info.json: invalid {key}: {info.get(key)!r}')
-    major, minor, patch = version_parts(info['version'])
+    parts = version_parts(info['version'])
     tracked = tracked_files(ROOT)
     overrides = {}
     # Validate the newest published section while keeping older text verbatim.
@@ -38,8 +41,7 @@ def package_inputs():
     validate_latest_section(history, info['version'])
     notes = collect(fragment_files(ROOT, tracked), snapshot=True)
     if notes:
-        info['version'] = f'{major}.{minor}.{patch + 1}'
-        version_parts(info['version'])
+        info['version'] = next_snapshot_version(parts)
         overrides = {
             'info.json': (json.dumps(info, indent=2, ensure_ascii=False) + '\n').encode('utf-8'),
             'changelog.txt': (section(info['version'], notes) + history).encode('utf-8'),
