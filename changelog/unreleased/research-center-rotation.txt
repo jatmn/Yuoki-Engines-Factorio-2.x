@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Added the missing east/west spritesheet for the Research Center (recovered from YuokiTani's legacy yi_pfw tut-vai1.png artwork) and enabled pre-placement rotation so both north/south and east/west orientations are usable.
