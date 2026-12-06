@@ -11,9 +11,8 @@ on:
         type: string
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 concurrency:
   # Admit at most one normal run and one retry to the shared job lock.
@@ -31,11 +30,21 @@ jobs:
     timeout-minutes: 15
     env:
       GH_REPO: ${{ github.repository }}
+      RELEASE_BRANCH: release-please--branches--main
     steps:
+      - name: Require the dedicated release credential
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Configure RELEASE_PLEASE_TOKEN as described in docs/releases.md."
+            exit 1
+          fi
+
       - name: Require unfinished publication to be resumed first
         if: inputs.retry_tag == ''
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
           pending=$(gh api "repos/$GH_REPO/releases" --paginate --jq \
             '.[] | select(.draft and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .tag_name')
@@ -45,12 +54,12 @@ jobs:
           fi
 
       # Only a merged Release Please PR creates a release. Keep it unpublished
-      # until the exact merged commit has a validated ZIP and authored notes.
+      # until the exact merged commit has a validated ZIP and finalized notes.
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         if: inputs.retry_tag == ''
         id: release
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           target-branch: main
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
@@ -60,7 +69,7 @@ jobs:
         if: steps.release.outputs.release_created == 'true' || inputs.retry_tag != ''
         id: draft
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           TAG: ${{ inputs.retry_tag || steps.release.outputs.tag_name }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -89,7 +98,7 @@ jobs:
       - name: Attach the installable mod and publish
         if: steps.draft.outputs.sha != ''
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           TAG: ${{ steps.draft.outputs.tag }}
           RELEASE_SHA: ${{ steps.draft.outputs.sha }}
         run: |
@@ -108,13 +117,102 @@ jobs:
           require_unchanged_draft
           gh release upload "$TAG" build/dist/*.zip build/dist/SHA256SUMS --clobber
           require_unchanged_draft
-          gh release edit "$TAG" --notes-file build/dist/release-notes.md --draft=false
+          # A retry of a pre-fragment release still uses that commit's original notes.
+          notes=()
+          if [ -f build/dist/release-notes.md ]; then
+            notes+=(--notes-file build/dist/release-notes.md)
+          fi
+          gh release edit "$TAG" "${notes[@]}" --draft=false
+
+      - name: Checkout main for player notes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Remember the previous release proposal
+        run: |
+          # Release Please can replace its branch when regenerating the proposal.
+          ref="refs/remotes/origin/$RELEASE_BRANCH"
+          if git cat-file -e "$ref:changelog.txt" 2>/dev/null; then
+            git show "$ref:changelog.txt" > "$RUNNER_TEMP/previous-changelog.txt"
+          fi
 
       # Run after publication so the next PR sees the newly published version.
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           target-branch: main
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
           skip-github-release: true
+
+      - name: Finalize player notes on the verified release branch
+        id: finalize
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Main advanced. The newer main run will prepare its notes."
+            exit 0
+          fi
+          release_head() {
+            gh pr list --base main --head "$RELEASE_BRANCH" --state open --label 'autorelease: pending' \
+              --json headRefOid,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)] | .[0].headRefOid // empty'
+          }
+          head="$(release_head)"
+          if [ -z "$head" ]; then exit 0; fi
+          for attempt in {1..12}; do
+            git fetch --no-tags origin "refs/heads/$RELEASE_BRANCH"
+            if [ "$(git rev-parse FETCH_HEAD)" = "$head" ]; then break; fi
+            if [ "$attempt" -eq 12 ]; then
+              echo "::error::The release PR head did not match the fetched branch."
+              exit 1
+            fi
+            sleep 5
+            head="$(release_head)"
+          done
+          git merge-base --is-ancestor "$GITHUB_SHA" "$head"
+          # Execute only the same tooling as main. A prior finalization may have
+          # removed fragments, but the release branch may never change their contents.
+          git diff --name-status --no-renames -z "$GITHUB_SHA" "$head" > "$RUNNER_TEMP/release-diff"
+          while IFS= read -r -d '' status && IFS= read -r -d '' path; do
+            case "$status:$path" in
+              M:info.json | M:changelog.txt | M:.github/version.txt | M:.github/.release-please-manifest.json | A:docs/CHANGELOG.md | M:docs/CHANGELOG.md) ;;
+              D:changelog/unreleased/*.txt) ;;
+              *) echo "::error::Unexpected release branch change: $status $path"; exit 1 ;;
+            esac
+          done < "$RUNNER_TEMP/release-diff"
+          tree="$RUNNER_TEMP/release-pr"
+          git worktree add --detach "$tree" "$head"
+          source="$PWD"
+          cd "$tree"
+          args=(--notes-from "$source" --date "$(date -u +%F)")
+          if [ -f "$RUNNER_TEMP/previous-changelog.txt" ]; then
+            args+=(--previous-changelog "$RUNNER_TEMP/previous-changelog.txt")
+          fi
+          python3 tools/prepare_release.py "${args[@]}"
+          git add -u
+          python3 tools/prepare_release.py --tag "v$(cat .github/version.txt)"
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'chore: finalize player release notes'
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+
+      - name: Push finalized player notes
+        if: steps.finalize.outputs.head != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          EXPECTED_HEAD: ${{ steps.finalize.outputs.head }}
+        run: |
+          cd "$RUNNER_TEMP/release-pr"
+          main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Main advanced. The newer main run will prepare its notes."
+            exit 0
+          fi
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_HEAD"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push \
+            --force-with-lease="refs/heads/$RELEASE_BRANCH:$EXPECTED_HEAD" origin "HEAD:refs/heads/$RELEASE_BRANCH"
