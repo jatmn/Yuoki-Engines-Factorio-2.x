@@ -116,6 +116,25 @@ class PackageSourceTests(unittest.TestCase):
                 self.assertIn('fix.txt:', built.stderr)
                 self.assertEqual(list(self.output.iterdir()), [])
 
+    def test_duplicate_fragment_lines_fail_before_build(self):
+        fragments = self.root / 'changelog/unreleased'
+        fragments.mkdir(parents=True)
+        for first, second in (
+            ('    - Duplicate bullet.\n', '    - Duplicate bullet.\n'),
+            ('    - First entry.\n      Duplicate detail.\n',
+             '    - Second entry.\n      Duplicate detail.\n'),
+        ):
+            with self.subTest(first=first, second=second):
+                (fragments / 'first.txt').write_text('  Bugfixes:\n' + first)
+                (fragments / 'second.txt').write_text('  Bugfixes:\n' + second)
+                self.git('add', 'changelog/unreleased')
+                built = self.tool('package.py')
+                self.assertNotEqual(built.returncode, 0)
+                self.assertIn('Duplicate changelog line in Bugfixes', built.stderr)
+                self.assertIn('first.txt', built.stderr)
+                self.assertIn('second.txt', built.stderr)
+                self.assertEqual(list(self.output.iterdir()), [])
+
     def test_tracked_symlink_cannot_ship_runner_file(self):
         outside = self.workspace / 'runner-file'
         outside.write_text('run-owned external sentinel\n')

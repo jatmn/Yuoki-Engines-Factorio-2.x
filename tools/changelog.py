@@ -72,13 +72,22 @@ def entries(text, label):
 
 def collect(files, snapshot=False):
     grouped = {}
+    origins = {}
     for path in files:
         text = path.read_text(encoding='utf-8')
         if not text.endswith('\n'):
             raise ValueError(f'{path.name}: expected a final newline')
         for category, lines in entries(text, path.name):
+            for line in lines:
+                key = (category, line[6:])
+                if key in origins:
+                    raise ValueError(
+                        f'Duplicate changelog line in {category}: {line[6:]} '
+                        f'({origins[key]} and {path.name})'
+                    )
+                origins[key] = path.name
             grouped.setdefault(category, []).extend(lines)
-    if grouped and snapshot:
+    if grouped and snapshot and ('Info', 'Development snapshot.') not in origins:
         grouped.setdefault('Info', []).insert(0, '    - Development snapshot.')
     categories = [name for name in CATEGORY_ORDER if name in grouped]
     categories.extend(sorted(grouped.keys() - CATEGORY_ORDER))

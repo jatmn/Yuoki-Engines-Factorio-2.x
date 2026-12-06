@@ -150,7 +150,9 @@ python3 tools/prepare_release.py --tag v1.3.2
 The normal `tools/package.py` and `tools/validate_package.py` commands build
 development ZIPs. Tracked fragments appear in a next-patch snapshot of
 `changelog.txt` and `info.json` inside the ZIP. Stage new fragments before
-building locally.
+building locally. A snapshot can share the eventual release's version.
+Start upgrade tests from the previous published version so Factorio detects
+the version change.
 
 ## Verified requirements and sources
 

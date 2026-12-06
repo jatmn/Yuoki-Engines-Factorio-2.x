@@ -103,9 +103,10 @@ class ReleaseTests(unittest.TestCase):
         for refresh in (False, True):
             with self.subTest(refresh=refresh):
                 if refresh:
-                    # Release Please rebuilds its branch from main after a note is withdrawn.
+                    # A style commit leaves the generated notes unchanged. The
+                    # always-update setting still asks Release Please to rebuild.
                     fragment.unlink()
-                    self.git('commit', '-qam', 'Withdraw the note')
+                    self.git('commit', '-qam', 'style: withdraw the note')
                 env['GITHUB_SHA'] = self.git('rev-parse', 'HEAD').decode().strip()
                 self.git('switch', '-qC', branch)
                 info_path = self.root / 'info.json'
@@ -201,6 +202,7 @@ class ReleaseTests(unittest.TestCase):
         config = json.loads((root / '.github/release-please-config.json').read_text())
         self.assertIs(config['draft-pull-request'], True)
         self.assertIs(config['draft'], True)
+        self.assertIs(config.get('always-update'), True)
         # Exclude all history through the completed 1.3.0 release merge (#9).
         self.assertEqual(config['bootstrap-sha'], '8d777d015e36d93d2757a290c3f3f32a49c11280')
         self.assertEqual(set(config['packages']), {'.'})
