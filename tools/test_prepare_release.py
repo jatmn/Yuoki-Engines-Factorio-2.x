@@ -110,23 +110,29 @@ class ReleaseTests(unittest.TestCase):
             import sys
 
             repo = os.environ['GH_REPO']
-            if sys.argv[1:3] == ['pr', 'list']:
+            number = os.environ['FIXTURE_PR_NUMBER']
+            branch = os.environ['RELEASE_BRANCH']
+            list_filters = ['pr', 'list', '--base', 'main', '--head', branch,
+                            '--state', 'open', '--label', 'autorelease: pending']
+            args = sys.argv[1:]
+            if args[:len(list_filters)] == list_filters:
                 # A new PR can be absent from the list even after creation.
                 if os.environ['PROPOSAL_NUMBER'] == '':
-                    print(27)
-            elif sys.argv[1:] == ['api', f'repos/{{repo}}/pulls/27']:
-                first_read = Path(os.environ['RUNNER_TEMP']) / 'proposal-read'
-                label_visible = not os.environ['PROPOSAL_NUMBER'] or first_read.exists()
-                first_read.touch()
+                    print(number)
+            elif args == ['api', f'repos/{{repo}}/pulls/{{number}}']:
+                reads = Path(os.environ['RUNNER_TEMP']) / 'proposal-reads'
+                label_visible = not os.environ['PROPOSAL_NUMBER'] or reads.exists()
+                with reads.open('a') as trace:
+                    trace.write('read\\n')
                 print(json.dumps({{
                     'state': 'open',
                     'base': {{'repo': {{'full_name': repo}}, 'ref': 'main'}},
-                    'head': {{'repo': {{'full_name': repo}}, 'ref': os.environ['RELEASE_BRANCH'],
+                    'head': {{'repo': {{'full_name': repo}}, 'ref': branch,
                              'sha': os.environ['RELEASE_HEAD']}},
                     'labels': [{{'name': 'autorelease: pending'}}] if label_visible else [],
                 }}))
             else:
-                sys.exit(f'Unexpected GitHub request: {{sys.argv[1:]}}')
+                sys.exit(f'Unexpected GitHub request: {{args}}')
             """))
         cli.chmod(0o755)
         wait = self.workspace / 'sleep'
@@ -152,7 +158,8 @@ class ReleaseTests(unittest.TestCase):
         for refresh in (False, True):
             with self.subTest(refresh=refresh):
                 # Also exercise recovery with an existing PR and no action output.
-                env['PROPOSAL_NUMBER'] = '' if refresh else '27'
+                env['FIXTURE_PR_NUMBER'] = '27' if refresh else '42'
+                env['PROPOSAL_NUMBER'] = '' if refresh else env['FIXTURE_PR_NUMBER']
                 if refresh:
                     # A style commit leaves the generated notes unchanged. The
                     # always-update setting still asks Release Please to rebuild.
@@ -198,6 +205,8 @@ class ReleaseTests(unittest.TestCase):
                 with zipfile.ZipFile(release / 'build/dist/yi_engines_1.3.2.zip') as archive:
                     packaged_info = json.loads(archive.read('yi_engines_1.3.2/info.json'))
                 self.git('worktree', 'remove', '--force', str(release))
+                if not refresh:
+                    self.assertEqual((runner / 'proposal-reads').read_text().splitlines(), ['read', 'read'])
                 self.assertEqual(release_info, {**info, 'version': '1.3.2', 'date': '2026-10-31'})
                 self.assertEqual(packaged_info, release_info)
 
