@@ -1,4 +1,22 @@
 -- luacheck: globals script game prototypes
+local function check_loader_undo(undo, previous_count, surface, position, source, target)
+  assert(undo.get_undo_item_count() == previous_count + 1, "Placement must be one undo item")
+  local removed, built = not source, false
+  for _, action in ipairs(undo.get_undo_item(1)) do
+    local entity = action.target
+    if
+      entity
+      and action.surface_index == surface.index
+      and entity.position.x == position.x
+      and entity.position.y == position.y
+    then
+      removed = removed or (action.type == "removed-entity" and entity.name == source)
+      built = built or (action.type == "built-entity" and entity.name == target)
+    end
+  end
+  assert(removed and built, "Undo must record the live build and any removed loader")
+end
+
 local function check_swap(player, surface, position, redux_name, target, ghost, quality)
   for _, obstacle in
     pairs(surface.find_entities_filtered({
@@ -48,9 +66,12 @@ local function check_swap(player, surface, position, redux_name, target, ghost, 
     player.cursor_stack.set_stack({ name = target, count = 2, quality = quality })
   end
   local placement = { position = position, direction = defines.direction.north }
+  local undo = player.undo_redo_stack
+  local previous_count = undo.get_undo_item_count()
   assert(player.can_build_from_cursor(placement), "red Redux to Yuoki")
   player.build_from_cursor(placement)
   local built = assert(surface.find_entities_filtered({ name = target, position = position })[1])
+  check_loader_undo(undo, previous_count, surface, position, redux_name, target)
   assert(built.direction == original_direction and built.loader_type == original_mode)
   local left, right = built.get_transport_line(1), built.get_transport_line(2)
   local function check_cargo(left_line, right_line)
@@ -78,8 +99,11 @@ local function check_swap(player, surface, position, redux_name, target, ghost, 
   else
     player.cursor_stack.set_stack({ name = redux_name, count = 2, quality = quality })
   end
+  previous_count = undo.get_undo_item_count()
+  placement.direction = defines.direction.east
   assert(player.can_build_from_cursor(placement), "red Yuoki to Redux")
   player.build_from_cursor(placement)
+  check_loader_undo(undo, previous_count, surface, position, target, redux_name)
   assert(not built.valid, "Yuoki survived reverse swap")
   local restored =
     assert(surface.find_entities_filtered({ name = redux_name .. "-l", position = position })[1], "Redux belt missing")
@@ -89,6 +113,21 @@ local function check_swap(player, surface, position, redux_name, target, ghost, 
   assert(neighbour.get_transport_line(1).get_item_count("coal") == 1)
   assert(surface.count_entities_filtered({ position = position, radius = 5, type = "item-entity" }) == 0)
   assert((ghost and player.cursor_ghost.name.name == redux_name) or player.cursor_stack.count == 1)
+end
+
+local function check_fresh_lab_build(player, quality)
+  local name = "ye_tranport_tube_green_loader"
+  local surface = player.surface
+  local position = assert(surface.find_non_colliding_position(name, { 6.5, 6.5 }, 5, 0.5, true))
+  player.cursor_ghost = { name = name, quality = quality }
+  local undo = player.undo_redo_stack
+  local previous_count = undo.get_undo_item_count()
+  player.build_from_cursor({ position = position })
+  assert(
+    surface.find_entity({ name = name, quality = quality }, position),
+    "Sandbox did not immediately finish the loader"
+  )
+  check_loader_undo(undo, previous_count, surface, position, nil, name)
 end
 
 local function check_rejected_placement(player, quality)
@@ -145,7 +184,9 @@ script.on_event(defines.events.on_tick, function(event)
         )
       end
     end
-    if not ghost then
+    if ghost then
+      check_fresh_lab_build(player, quality)
+    else
       check_rejected_placement(player, quality)
     end
   end

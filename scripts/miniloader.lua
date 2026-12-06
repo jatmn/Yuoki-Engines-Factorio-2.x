@@ -386,8 +386,10 @@ function M.register(loaders, snap)
     end)
   end
 
+  local lab_cursor_placements = {}
   local function pre_build(event)
     local p = game.get_player(event.player_index)
+    lab_cursor_placements[p.index] = nil
     -- Script-created blueprints can bypass the player capture events.
     if event.build_mode == defines.build_mode.superforced and p.is_cursor_blueprint() then
       local automatic = settings.global["bpsb-god-building"]
@@ -405,6 +407,11 @@ function M.register(loaders, snap)
     local surface = p.surface
     local pos = { x = math.floor(event.position.x) + 0.5, y = math.floor(event.position.y) + 0.5 }
     local key = position_key(surface, pos)
+    local automatic = settings.global["bpsb-god-building"]
+    local lab = p.controller_type == defines.controllers.remote
+      and automatic
+      and automatic.value
+      and surface.name:match("^bpsb%-lab%-[pf]%-") ~= nil
     local previous = storage.loader_swaps and storage.loader_swaps[key]
     if previous then
       if previous.ghost and previous.ghost.valid then
@@ -422,6 +429,9 @@ function M.register(loaders, snap)
       end
     end
     if not old or not old.minable or old.prototype.fast_replaceable_group ~= result.fast_replaceable_group then
+      if lab and placers[result.name] then
+        lab_cursor_placements[p.index] = { tick = event.tick, key = key, target = result.name }
+      end
       return
     end
     local belt, hands = assembly(old)
@@ -440,15 +450,12 @@ function M.register(loaders, snap)
       remember(key, swap)
       return
     end
-    local automatic = settings.global["bpsb-god-building"]
-    swap.lab = p.controller_type == defines.controllers.remote
-      and automatic
-      and automatic.value
-      and surface.name:match("^bpsb%-lab%-[pf]%-") ~= nil
+    swap.lab = lab
     if p.controller_type == defines.controllers.remote and not swap.lab then
       return
     end
     if swap.lab then
+      swap.player_index = event.player_index
       swap.cargo = take_cargo(belt, hands)
     end
     remember(key, swap)
@@ -594,7 +601,23 @@ function M.register(loaders, snap)
     local native = placers[name]
     local belt
     local from_redux = swap and not swap.filters
+    -- A sandbox can revive the proxy within the player's build without passing
+    -- the player to script_raised_revive. Record the finished entity for that undo.
+    local player_index = event.player_index or (swap and swap.player_index)
     if native then
+      local user = entity.last_user
+      local order = user and lab_cursor_placements[user.index]
+      if
+        not player_index
+        and event.name == defines.events.script_raised_revive
+        and order
+        and order.tick == event.tick
+        and order.key == key
+        and order.target == name
+      then
+        player_index = user.index
+        lab_cursor_placements[user.index] = nil
+      end
       -- Native tier changes follow the cursor and snap like ordinary Yuoki builds.
       local args = {
         name = native,
@@ -603,10 +626,9 @@ function M.register(loaders, snap)
         quality = entity.quality,
         direction = from_redux and swap.direction or entity.direction,
         type = from_redux and swap.mode or "output",
-        player = event.player_index,
+        player = player_index,
         create_build_effect_smoke = false,
       }
-      local user = entity.last_user
       local health = entity.health / entity.max_health
       belt = entity.surface.create_entity(args)
       if not belt then
@@ -666,7 +688,7 @@ function M.register(loaders, snap)
           force = entity.force,
           quality = entity.quality,
           direction = direction,
-          player = event.player_index,
+          player = player_index,
           create_build_effect_smoke = false,
         })
         if replacement then
