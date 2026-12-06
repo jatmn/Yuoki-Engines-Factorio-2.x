@@ -1,4 +1,4 @@
--- luacheck: globals script game
+-- luacheck: globals script game prototypes
 
 local LOADER_NAMES = {
   ["ye_tranport_tube_orange_loader"] = true,
@@ -84,6 +84,130 @@ end
 script.on_event(defines.events.on_built_entity, function(event)
   snap_transport_tube_loader(event.entity)
 end, LOADER_EVENT_FILTER)
+
+local function collect_miniloader_cargo(components)
+  local cargo = {}
+  for _, component in ipairs(components) do
+    if component.type == "loader-1x1" then
+      for index = 1, component.get_max_transport_line_index() do
+        for _, item in ipairs(component.get_transport_line(index).get_detailed_contents()) do
+          cargo[#cargo + 1] = { stack = item.stack, owner = component }
+        end
+      end
+    elseif component.held_stack.valid_for_read then
+      cargo[#cargo + 1] = { stack = component.held_stack, owner = component }
+    end
+  end
+  return cargo
+end
+
+local function replace_miniloader(event)
+  local player = game.get_player(event.player_index)
+  local cursor = player and player.cursor_stack
+  if event.in_gui or not (cursor and cursor.valid_for_read and LOADER_NAMES[cursor.name]) then
+    return
+  end
+  if
+    player.controller_type == defines.controllers.remote
+    or (player.permission_group and not player.permission_group.allows_action(defines.input_action.build))
+    or not player.force.is_quality_unlocked(cursor.quality)
+  then
+    return
+  end
+
+  local surface = player.surface
+  local position = { x = math.floor(event.cursor_position.x) + 0.5, y = math.floor(event.cursor_position.y) + 0.5 }
+  local miniloader
+  local registered = prototypes.mod_data["miniloader"]
+  if not registered then
+    return
+  end
+  for _, entity in
+    ipairs(surface.find_entities_filtered({ position = position, type = "inserter", force = player.force }))
+  do
+    if registered.data[entity.name] then
+      miniloader = entity
+      break
+    end
+  end
+  local prototype = prototypes.entity[cursor.name]
+  if
+    not (miniloader and miniloader.minable and player.can_reach_entity(miniloader))
+    or prototype.fast_replaceable_group ~= miniloader.prototype.fast_replaceable_group
+  then
+    return
+  end
+  if player.can_build_from_cursor({ position = position, direction = miniloader.direction }) then
+    return -- Let the normal build action handle replacements it already supports.
+  end
+
+  -- The engine's script fast replacement can replace the visible inserter even
+  -- when its hidden loader blocks manual placement. Exclude any other blocker.
+  local name = miniloader.name
+  local components = surface.find_entities_filtered({
+    position = position,
+    force = player.force,
+    name = { name .. "-i", name .. "-l", name .. "-turbo-l", name .. "-turbo-lf-l" },
+  })
+  local allowed = { [miniloader.unit_number] = true }
+  for _, component in ipairs(components) do
+    allowed[component.unit_number] = true
+  end
+  local layers = prototype.collision_mask.layers
+  for _, entity in ipairs(surface.find_entities_filtered({ area = miniloader.bounding_box, collision_mask = layers })) do
+    if not allowed[entity.unit_number] then
+      return
+    end
+  end
+  local tile = surface.get_tile(position)
+  for layer in pairs(layers) do
+    if tile.collides_with(layer) then
+      return
+    end
+  end
+
+  -- Redux removes its components during fast replacement. Save their cargo
+  -- before that happens, including quality and any per-item metadata.
+  local cargo = collect_miniloader_cargo(components)
+  local inventory
+  if #cargo > 0 then
+    inventory = game.create_inventory(#cargo)
+    for index, item in ipairs(cargo) do
+      inventory[index].set_stack(item.stack)
+    end
+  end
+  local loader = surface.create_entity({
+    name = cursor.name,
+    position = position,
+    direction = miniloader.direction,
+    quality = cursor.quality,
+    force = player.force,
+    fast_replace = true,
+    player = player,
+  })
+  if loader then
+    cursor.count = cursor.count - 1
+    for index, item in ipairs(cargo) do
+      if not item.owner.valid then
+        local stack = inventory[index]
+        local remainder = stack.count - player.insert(stack)
+        if remainder > 0 then
+          stack.count = remainder
+          surface.spill_item_stack({ position = position, stack = stack, force = player.force, allow_belts = false })
+        end
+      end
+    end
+    snap_transport_tube_loader(loader)
+    script.raise_script_built({ entity = loader })
+  end
+  if inventory then
+    inventory.destroy()
+  end
+end
+
+if prototypes.custom_input["yi-engines-replace-miniloader"] then
+  script.on_event("yi-engines-replace-miniloader", replace_miniloader)
+end
 
 -- Recipe defaults do not update saved force state when startup settings change.
 script.on_configuration_changed(function(event)
