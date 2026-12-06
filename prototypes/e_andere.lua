@@ -69,7 +69,8 @@ data:extend({
     minable = { mining_time = 0.1, result = "yie_science_blue_gen" },
     max_health = 500,
     corpse = "medium-remnants",
-    collision_box = { { -1.3, -1.3 }, { 1.3, 1.3 } },
+    -- Slightly non-square 3x3 collision box so Factorio allows pre-placement rotation for east/west artwork.
+    collision_box = { { -1.3, -1.29 }, { 1.3, 1.29 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
 
     graphics_set = {
@@ -90,10 +91,11 @@ data:extend({
         east = {
           layers = {
             {
-              filename = "__yi_engines__/graphics/entity/science_gen.png",
-              width = 128,
+              filename = "__yi_engines__/graphics/entity/science_gen_ew.png",
+              width = 120,
               height = 128,
-              shift = { 0.3, -0 },
+              shift = { 0.32, 0.05 },
+              scale = 1.125,
               frame_count = 16,
               line_length = 16,
               animation_speed = 1.0,
@@ -116,10 +118,11 @@ data:extend({
         west = {
           layers = {
             {
-              filename = "__yi_engines__/graphics/entity/science_gen.png",
-              width = 128,
+              filename = "__yi_engines__/graphics/entity/science_gen_ew.png",
+              width = 120,
               height = 128,
-              shift = { 0.3, -0 },
+              shift = { 0.32, 0.05 },
+              scale = 1.125,
               frame_count = 16,
               line_length = 16,
               animation_speed = 1.0,
