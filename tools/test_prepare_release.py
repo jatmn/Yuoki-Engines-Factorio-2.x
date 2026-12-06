@@ -36,16 +36,13 @@ class ReleaseTests(unittest.TestCase):
             '--tag', tag, '--output', str(self.output),
         ], cwd=self.root, capture_output=True, text=True)
 
-    def test_installable_zip_and_only_current_authored_notes(self):
+    def test_installable_zip_preserves_changelog(self):
         result = self.prepare()
         self.assertEqual(result.returncode, 0, result.stderr)
         with zipfile.ZipFile(self.output / 'yi_engines_1.3.1.zip') as archive:
             self.assertEqual(json.loads(archive.read('yi_engines_1.3.1/info.json'))['version'], '1.3.1')
             self.assertEqual(archive.read('yi_engines_1.3.1/changelog.txt').decode(), self.changelog)
             self.assertFalse(any('/.github/' in name or '/tools/' in name for name in archive.namelist()))
-        notes = (self.output / 'release-notes.md').read_text()
-        self.assertIn(self.notes, notes)
-        self.assertNotIn('Old history', notes)
         before = (self.output / 'yi_engines_1.3.1.zip').read_bytes()
         self.assertEqual(self.prepare().returncode, 0)
         self.assertEqual((self.output / 'yi_engines_1.3.1.zip').read_bytes(), before)
@@ -78,10 +75,84 @@ class ReleaseTests(unittest.TestCase):
         result = self.prepare('v1.3.2')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.output / 'yi_engines_1.3.2.zip').exists())
-        self.assertEqual(
-            (self.output / 'release-notes.md').read_text(),
-            '```text\nVersion: 1.3.2\n  Fixes:\n    - Next fix.\n```\n',
-        )
+
+    def test_release_branch_finalization_and_refresh(self):
+        self.git('config', 'user.name', 'Release fixture')
+        self.git('config', 'user.email', 'release@example.invalid')
+        self.git('branch', '-M', 'main')
+        fragment = self.root / 'changelog/unreleased/restore-graphics.txt'
+        fragment.parent.mkdir(parents=True)
+        fragment.write_text('  Bugfixes:\n    - Restored more graphics.\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'main')
+        remote = self.workspace / 'origin.git'
+        self.git('init', '-q', '--bare', str(remote))
+        self.git('remote', 'add', 'origin', str(remote))
+        branch = 'release-please--branches--main'
+        runner = self.workspace / 'runner'
+        runner.mkdir()
+        cli = self.workspace / 'gh'
+        cli.write_text('#!/bin/sh\nprintf "%s\\n" "$RELEASE_HEAD"\n')
+        cli.chmod(0o755)
+        env = {
+            **os.environ, 'PATH': str(self.workspace) + os.pathsep + os.environ['PATH'],
+            'RELEASE_BRANCH': branch, 'RUNNER_TEMP': str(runner),
+            'GITHUB_OUTPUT': str(runner / 'outputs'),
+        }
+
+        for refresh in (False, True):
+            with self.subTest(refresh=refresh):
+                if refresh:
+                    # Release Please rebuilds its branch from main after a note is withdrawn.
+                    fragment.unlink()
+                    self.git('commit', '-qam', 'Withdraw the note')
+                env['GITHUB_SHA'] = self.git('rev-parse', 'HEAD').decode().strip()
+                self.git('switch', '-qC', branch)
+                info_path = self.root / 'info.json'
+                info = json.loads(info_path.read_text())
+                info_path.write_text(json.dumps({**info, 'version': '1.3.2'}))
+                (self.root / '.github/version.txt').write_text('1.3.2\n')
+                (self.root / '.github/.release-please-manifest.json').write_text('{".": "1.3.2"}\n')
+                self.git('commit', '-qam', 'Release Please version bump')
+                env['RELEASE_HEAD'] = self.git('rev-parse', 'HEAD').decode().strip()
+                # CI must fail on this intermediate state until the bot finalizes it.
+                pending = self.prepare('v1.3.2')
+                self.assertNotEqual(pending.returncode, 0)
+                self.git('push', '-qf', 'origin', 'main', branch)
+                self.git('switch', '-q', 'main')
+                path = runner / 'outputs'
+                path.write_text('')
+                for step in ('Finalize player notes on the verified release branch',
+                             'Push finalized player notes'):
+                    script = textwrap.dedent(self.workflow_step(step).split('        run: |\n', 1)[1])
+                    result = subprocess.run(
+                        ['bash', '-e', '-o', 'pipefail', '-c', script], cwd=self.root,
+                        env=env, capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    if step.startswith('Finalize'):
+                        env['EXPECTED_HEAD'] = path.read_text().strip().split('=', 1)[1]
+                        self.assertEqual(env['EXPECTED_HEAD'], env['RELEASE_HEAD'])
+                release = runner / 'release-pr'
+                final = (release / 'changelog.txt').read_text()
+                self.assertTrue(final.endswith(self.changelog))
+                self.assertFalse((release / fragment.relative_to(self.root)).exists())
+                self.assertIn('Version: 1.3.2\nDate: ', final)
+                if refresh:
+                    self.assertIn('    - No player-facing changes.\n', final)
+                    self.assertNotIn('Restored more graphics.', final)
+                    self.assertIn('Date: 2026-10-31\n', final)
+                else:
+                    self.assertIn('    - Restored more graphics.\n', final)
+                    # Model the previous proposal captured before Release Please resets the branch.
+                    lines = final.splitlines(keepends=True)
+                    lines[2] = 'Date: 2026-10-31\n'
+                    (runner / 'previous-changelog.txt').write_text(''.join(lines))
+                self.assertEqual(
+                    self.git('ls-remote', 'origin', f'refs/heads/{branch}').split()[0],
+                    subprocess.check_output(['git', '-C', str(release), 'rev-parse', 'HEAD']).strip(),
+                )
+                self.git('worktree', 'remove', '--force', str(release))
 
     def test_placeholder_notes_stop_before_build(self):
         for entry in ('', '   ', '\t'):
@@ -90,7 +161,7 @@ class ReleaseTests(unittest.TestCase):
                     self.changelog.replace('Restored graphics.', entry))
                 result = self.prepare()
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn('must contain authored entries', result.stderr)
+                self.assertIn('Newest changelog section must contain entries', result.stderr)
                 self.assertEqual(list(self.output.iterdir()), [])
 
     def test_malformed_newest_section_boundaries_stop_before_build(self):
@@ -121,8 +192,6 @@ class ReleaseTests(unittest.TestCase):
                 (self.root / 'changelog.txt').write_text(changelog)
                 result = self.prepare()
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual((self.output / 'release-notes.md').read_text(),
-                                 f'```text\n{notes}```\n')
                 with zipfile.ZipFile(self.output / 'yi_engines_1.3.1.zip') as archive:
                     self.assertEqual(archive.read('yi_engines_1.3.1/changelog.txt').decode(),
                                      changelog)
@@ -139,7 +208,8 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(package['release-type'], 'simple')
         self.assertEqual(package['initial-version'], '1.3.1')
         self.assertIs(package['include-component-in-tag'], False)
-        self.assertIs(package['skip-changelog'], True)
+        self.assertEqual(package['changelog-path'], 'docs/CHANGELOG.md')
+        self.assertNotIn('skip-changelog', package)
         self.assertEqual(package['version-file'], '.github/version.txt')
         self.assertIn({'type': 'json', 'path': 'info.json', 'jsonpath': '$.version'},
                       package['extra-files'])
@@ -160,10 +230,9 @@ class ReleaseTests(unittest.TestCase):
                                  tuple(map(int, version.split('.'))))
 
     def test_unpublished_draft_stops_normal_workflow_before_release_please(self):
-        workflow = (Path(__file__).resolve().parents[1] /
-                    '.github/workflows/release-please.yml').read_text()
         # Execute the actual preflight shell with simulated GitHub API output.
-        script = textwrap.dedent(workflow.split('run: |\n', 1)[1].split('\n\n', 1)[0])
+        script = textwrap.dedent(self.workflow_step(
+            'Require unfinished publication to be resumed first').split('        run: |\n', 1)[1])
         expected_args = [
             'api', 'repos/fixture/fixture/releases', '--paginate', '--jq',
             r'.[] | select(.draft and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .tag_name',
@@ -207,7 +276,7 @@ class ReleaseTests(unittest.TestCase):
         for name in ('Require unfinished publication to be resumed first',
                      'Locate the unpublished release commit',
                      'Attach the installable mod and publish'):
-            self.assertIn('          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}',
+            self.assertIn('          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}',
                           self.workflow_step(name).split('        run:', 1)[0])
 
     def test_publication_rechecks_remote_state_before_each_write(self):
@@ -217,7 +286,7 @@ class ReleaseTests(unittest.TestCase):
         draft = {'isDraft': True, 'tagName': 'v1.3.1', 'targetCommitish': sha}
         dist = self.root / 'build/dist'
         dist.mkdir(parents=True)
-        for name in ('yi_engines_1.3.1.zip', 'SHA256SUMS', 'release-notes.md'):
+        for name in ('yi_engines_1.3.1.zip', 'SHA256SUMS'):
             (dist / name).touch()
         calls = self.workspace / 'calls.json'
         cli = self.workspace / 'gh'
@@ -244,8 +313,7 @@ class ReleaseTests(unittest.TestCase):
                 'view': ['release', 'view', 'v1.3.1', '--json', 'isDraft,targetCommitish,tagName'],
                 'upload': ['release', 'upload', 'v1.3.1', 'build/dist/yi_engines_1.3.1.zip',
                            'build/dist/SHA256SUMS', '--clobber'],
-                'edit': ['release', 'edit', 'v1.3.1', '--notes-file',
-                         'build/dist/release-notes.md', '--draft=false'],
+                'edit': ['release', 'edit', 'v1.3.1', '--draft=false'],
             }
             if len(args) < 2 or args != expected.get(args[1]):
                 sys.exit('Unexpected gh request: ' + repr(args))

@@ -6,8 +6,9 @@ import json
 from pathlib import Path, PureWindowsPath
 import re
 import stat
-import subprocess
 import zipfile
+
+from changelog import collect, fragment_files, section, tracked_files, validate_latest_section, version_parts
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,27 +24,48 @@ def release_source(file):
     return source
 
 
-def pack(output):
-    info = json.loads(release_source('info.json').read_text())
+def package_inputs():
+    info = json.loads(release_source('info.json').read_bytes())
     # Validate path-defining fields before any archive or checksum is written.
     for key, pattern in [('name', r'[A-Za-z0-9_-]+'), ('version', r'\d+\.\d+\.\d+')]:
         if not isinstance(info.get(key), str) or not re.fullmatch(pattern, info[key]):
             raise ValueError(f'info.json: invalid {key}: {info.get(key)!r}')
+    major, minor, patch = version_parts(info['version'])
+    tracked = tracked_files(ROOT)
+    overrides = {}
+    # Validate the newest published section while keeping older text verbatim.
+    history = release_source('changelog.txt').read_bytes().decode('utf-8')
+    validate_latest_section(history, info['version'])
+    notes = collect(fragment_files(ROOT, tracked), snapshot=True)
+    if notes:
+        info['version'] = f'{major}.{minor}.{patch + 1}'
+        version_parts(info['version'])
+        overrides = {
+            'info.json': (json.dumps(info, indent=2, ensure_ascii=False) + '\n').encode('utf-8'),
+            'changelog.txt': (section(info['version'], notes) + history).encode('utf-8'),
+        }
+    sources = []
+    for file in tracked:
+        relative = Path(file)
+        if relative.parts[0] in {'tests', 'tools', 'docs', 'changelog', 'AGENTS.md', 'CONTRIBUTING.md'}:
+            continue
+        if any(part.startswith('.') or part in {'build', '__pycache__'} for part in relative.parts):
+            continue
+        sources.append(file)
+    return info, sources, overrides
+
+
+def pack(output):
+    info, sources, overrides = package_inputs()
     name = f'{info["name"]}_{info["version"]}'
     target = output / f'{name}.zip'
-    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
     with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as package:
-        for file in sorted(filter(None, tracked)):
-            relative = Path(file)
-            if relative.parts[0] in {'tests', 'tools', 'docs', 'AGENTS.md', 'CONTRIBUTING.md'}:
-                continue
-            if any(part.startswith('.') or part in {'build', '__pycache__'} for part in relative.parts):
-                continue
+        for file in sources:
             source = release_source(file)
             entry = zipfile.ZipInfo(f'{name}/{file}', date_time=(2026, 10, 8, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
             entry.external_attr = 0o644 << 16
-            package.writestr(entry, source.read_bytes())
+            package.writestr(entry, overrides[file] if file in overrides else source.read_bytes())
     (output / 'SHA256SUMS').write_text(
         f'{hashlib.sha256(target.read_bytes()).hexdigest()}  {target.name}\n'
     )

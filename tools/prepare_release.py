@@ -1,54 +1,69 @@
 #!/usr/bin/env python3
-"""Check release versions, build the installable ZIP and extract authored notes."""
+"""Finalize Factorio notes or build the installable ZIP for a release tag."""
 import argparse
+from datetime import date
 import json
 from pathlib import Path
-import re
 
+from changelog import (
+    collect, fragment_files, prepared_date, section, tracked_files, validate_latest_section, version_parts,
+)
 from package import ROOT, pack, release_source
 from validate_package import validate
 
 
-def prepare(tag, output):
-    if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag):
-        raise ValueError('Release tag must be vMAJOR.MINOR.PATCH')
-    version = tag[1:]
-    if any(int(part) > 65535 for part in version.split('.')) or version == '0.0.0':
-        raise ValueError('Release version is outside Factorio limits')
-    info = json.loads(release_source('info.json').read_text())
-    manifest = json.loads(release_source('.github/.release-please-manifest.json').read_text())
-    if not (info['version'] == manifest.get('.') ==
-            release_source('.github/version.txt').read_text().strip() == version):
-        raise ValueError('Tag, info.json, Release Please manifest and version file must agree')
+def release_version():
+    info = json.loads(release_source('info.json').read_bytes())
+    version = info['version']
+    version_parts(version)
+    manifest = json.loads(release_source('.github/.release-please-manifest.json').read_bytes())
+    if not (version == manifest.get('.') == release_source('.github/version.txt').read_text().strip()):
+        raise ValueError('info.json, Release Please manifest and version file must agree')
     if info['factorio_version'] != '2.1':
         raise ValueError('This release workflow targets Factorio 2.1')
+    return version
 
-    changelog = release_source('changelog.txt').read_text()
-    sections = re.split(r'^-{99}\n', changelog, flags=re.MULTILINE)
-    if sections[0].strip() or len(sections) < 2:
-        raise ValueError('Changelog must begin with the Factorio 99-dash separator')
-    section = sections[1].rstrip('\n')
-    lines = section.splitlines()
-    if not lines or lines[0] != f'Version: {version}':
-        raise ValueError('Newest changelog section must match the release version')
-    if any(line.startswith('Version:') for line in lines[1:]):
-        raise ValueError('Newest changelog section contains another Version header; check separators')
-    if not any(line.startswith('    - ') and line[6:].strip() for line in lines):
-        raise ValueError('Release changelog must contain authored entries')
-    # Preserve historical sections and the authors' wording. GitHub uses a text
-    # block because Factorio indentation has a different meaning in Markdown.
-    fence = '`' * max(3, max((len(m[0]) + 1 for m in re.finditer(r'`+', section)), default=3))
-    notes = f'{fence}text\n{section}\n{fence}\n'
+
+def finalize(source, day, previous):
+    version = release_version()
+    history = (source / 'changelog.txt').read_bytes().decode('utf-8')
+    published = json.loads((source / 'info.json').read_bytes())['version']
+    validate_latest_section(history, published)
+    if version_parts(version) <= version_parts(published):
+        raise ValueError('Release version must be newer than the published changelog')
+    notes = collect(fragment_files(source, tracked_files(source)))
+    pending = list(fragment_files(ROOT, tracked_files(ROOT)))
+    changelog = release_source('changelog.txt')
+    day = (prepared_date(changelog.read_text(encoding='utf-8'), version)
+           or (previous and prepared_date(previous.read_text(encoding='utf-8'), version))
+           or date.fromisoformat(day).isoformat())
+    body = notes or '  Info:\n    - No player-facing changes.\n'
+    changelog.write_bytes((section(version, body, day) + history).encode('utf-8'))
+    for path in pending:
+        path.unlink()
+
+
+def prepare(tag, output):
+    if tag != f'v{release_version()}':
+        raise ValueError('Release tag must match info.json, the manifest and the version file')
+    if list(fragment_files(ROOT, tracked_files(ROOT))):
+        raise ValueError('Finalize and remove player changelog fragments before building a release')
     output.mkdir(parents=True, exist_ok=True)
     archive = pack(output)
     validate(output)
-    (output / 'release-notes.md').write_text(notes)
     return archive
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--tag', required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--tag', help='Build a stable release and validate the ZIP')
+    mode.add_argument('--notes-from', type=Path, help='Finalize notes from a checked-out main commit')
+    parser.add_argument('--date', default=date.today().isoformat(), help='UTC preparation date')
+    parser.add_argument('--previous-changelog', type=Path, help='Previous release PR changelog')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/dist')
     args = parser.parse_args()
-    prepare(args.tag, args.output)
+    if args.notes_from:
+        finalize(args.notes_from.resolve(), args.date, args.previous_changelog)
+    else:
+        prepare(args.tag, args.output)

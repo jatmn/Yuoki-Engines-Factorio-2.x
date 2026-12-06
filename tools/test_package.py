@@ -21,7 +21,7 @@ class PackageSourceTests(unittest.TestCase):
         self.root = self.workspace / 'checkout'
         self.root.mkdir()
         (self.root / 'tools').mkdir()
-        for name in ('package.py', 'validate_package.py'):
+        for name in ('changelog.py', 'package.py', 'validate_package.py'):
             shutil.copy(ROOT / 'tools' / name, self.root / 'tools' / name)
         self.sources = {
             'info.json': json.dumps({
@@ -29,6 +29,7 @@ class PackageSourceTests(unittest.TestCase):
                 'author': 'Fixture', 'factorio_version': '2.0', 'dependencies': ['base >= 2.0.42'],
             }),
             'LICENSE.md': 'fixture license and acknowledgments\n',
+            'changelog.txt': '-' * 99 + '\nVersion: 1.2.9\n  Changes:\n    - Published notes.\n',
         }
         for name in ('data.lua', 'data-updates.lua', 'data-final-fixes.lua', 'settings.lua'):
             self.sources[name] = 'return true\n'
@@ -78,6 +79,42 @@ class PackageSourceTests(unittest.TestCase):
             })
             self.assertEqual(package.read('yi_engines_1.2.9/LICENSE.md'),
                              self.sources['LICENSE.md'].encode())
+
+    def test_pending_notes_build_a_snapshot_without_editing_the_checkout(self):
+        fragments = self.root / 'changelog/unreleased'
+        fragments.mkdir(parents=True)
+        (fragments / 'fix.txt').write_text('  Bugfixes:\n    - Fixed an issue.\n')
+        (fragments / 'feature.txt').write_text('  Features:\n    - Added a feature.\n')
+        self.git('add', 'changelog/unreleased')
+        (fragments / 'untracked.txt').write_text('A local draft that should be ignored.')
+        built = self.tool('package.py')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        validated = self.tool('validate_package.py')
+        self.assertEqual(validated.returncode, 0, validated.stderr)
+        with zipfile.ZipFile(self.output / 'yi_engines_1.2.10.zip') as package:
+            root = 'yi_engines_1.2.10/'
+            self.assertEqual(json.loads(package.read(root + 'info.json'))['version'], '1.2.10')
+            self.assertEqual(
+                package.read(root + 'changelog.txt').decode(),
+                '-' * 99 + '\nVersion: 1.2.10\n  Features:\n    - Added a feature.\n'
+                '  Bugfixes:\n    - Fixed an issue.\n  Info:\n    - Development snapshot.\n'
+                + self.sources['changelog.txt'],
+            )
+            self.assertFalse(any('/changelog/' in name for name in package.namelist()))
+        for file in ('info.json', 'changelog.txt'):
+            self.assertEqual((self.root / file).read_text(), self.sources[file])
+
+    def test_invalid_fragment_fails_before_build(self):
+        fragment = self.root / 'changelog/unreleased/fix.txt'
+        fragment.parent.mkdir(parents=True)
+        for content in ('Version: 1.2.10\n', '  Bugfixes:\n    - \n', '    - Missing category.\n'):
+            with self.subTest(content=content):
+                fragment.write_text(content)
+                self.git('add', 'changelog/unreleased')
+                built = self.tool('package.py')
+                self.assertNotEqual(built.returncode, 0)
+                self.assertIn('fix.txt:', built.stderr)
+                self.assertEqual(list(self.output.iterdir()), [])
 
     def test_tracked_symlink_cannot_ship_runner_file(self):
         outside = self.workspace / 'runner-file'

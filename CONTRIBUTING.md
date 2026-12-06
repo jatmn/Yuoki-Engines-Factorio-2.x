@@ -49,5 +49,7 @@ credentials, local machine paths, game binaries, saves and build output out
 of Git.
 
 For draft release PRs, versioning and installable GitHub release assets, follow
-[the release process](docs/releases.md). Authors continue maintaining
-`changelog.txt`; merging the release PR is the publication decision.
+[the release process](docs/releases.md). For player-facing changes, add a new
+`changelog/unreleased/<short-name>.txt` with Factorio category and bullet lines.
+The release workflow assembles the fragments into `changelog.txt`. Merging
+the release PR is the publication decision.

@@ -2,37 +2,20 @@
 """Validate mod metadata and the distributable ZIP without loading Factorio."""
 import argparse
 import hashlib
-import json
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 import re
-import stat
-import subprocess
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def release_source(file):
-    if '\\' in file or PureWindowsPath(file).drive or any(
-        part in {'', '.', '..'} for part in file.split('/')
-    ):
-        raise ValueError(f'Unsafe release path: {file!r}')
-    source = ROOT / file
-    if not stat.S_ISREG(source.lstat().st_mode) or not source.resolve().is_relative_to(ROOT):
-        raise ValueError(f'Release source must be a regular file within the checkout: {file!r}')
-    return source
+from package import ROOT, package_inputs, release_source
 
 
 def validate(output):
-    info = json.loads(release_source('info.json').read_text())
+    info, sources, overrides = package_inputs()
     for key in ('name', 'version', 'title', 'author', 'factorio_version'):
         if not isinstance(info.get(key), str) or not info[key].strip():
             raise ValueError(f'info.json: {key} must be a nonempty string')
-    for key, pattern in [('name', r'[A-Za-z0-9_-]+'),
-                         ('version', r'\d+\.\d+\.\d+'),
-                         ('factorio_version', r'\d+\.\d+')]:
-        if not re.fullmatch(pattern, info[key]):
-            raise ValueError(f'info.json: invalid {key}: {info[key]!r}')
+    if not re.fullmatch(r'\d+\.\d+', info['factorio_version']):
+        raise ValueError(f'info.json: invalid factorio_version: {info["factorio_version"]!r}')
     dependencies = info.get('dependencies')
     if not isinstance(dependencies, list) or not dependencies or not all(
         isinstance(value, str) and value.strip() for value in dependencies
@@ -41,16 +24,10 @@ def validate(output):
 
     name = f'{info["name"]}_{info["version"]}'
     archive = output / f'{name}.zip'
-    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
-    # The release contract excludes developer files and hidden/generated content.
-    expected = {
-        file for file in tracked if file
-        and Path(file).parts[0] not in {'tests', 'tools', 'docs', 'AGENTS.md', 'CONTRIBUTING.md'}
-        and not any(part.startswith('.') or part in {'build', '__pycache__'} for part in Path(file).parts)
-    }
+    expected = set(sources)
     required = {
         'info.json', 'data.lua', 'data-updates.lua', 'data-final-fixes.lua',
-        'settings.lua', 'LICENSE.md'
+        'settings.lua', 'LICENSE.md', 'changelog.txt'
     }
     if not required <= expected:
         raise ValueError(f'Missing required release sources: {sorted(required - expected)}')
@@ -63,7 +40,8 @@ def validate(output):
         if package.testzip() is not None:
             raise ValueError('ZIP failed its CRC check')
         for file in expected:
-            if package.read(f'{name}/{file}') != release_source(file).read_bytes():
+            content = overrides[file] if file in overrides else release_source(file).read_bytes()
+            if package.read(f'{name}/{file}') != content:
                 raise ValueError(f'ZIP content differs from source: {file}')
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
     if (output / 'SHA256SUMS').read_text() != f'{checksum}  {archive.name}\n':

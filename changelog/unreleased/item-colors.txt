@@ -1,0 +1,4 @@
+  Bugfixes:
+    - Every Yuoki Engines item now declares its color, read from its icon, for mods that color things by the item they carry (Jat'z Distribution's freighters, for one). Those mods used to guess from recipes and got many items wrong or left by-products and standalone items uncolored. Nothing looks different in game.
+  Modding:
+    - Item colors are a mod-data prototype, yi-engines-item-colors, with data_type "item-colors" and data = { items = { [item name] = color } }.
