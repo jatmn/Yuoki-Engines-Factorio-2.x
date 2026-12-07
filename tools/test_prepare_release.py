@@ -550,6 +550,30 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertIn('\n\t"date": "2026-11-04"', tabbed_out)
         self.assertEqual(tabbed_out, json.dumps(json.loads(tabbed_out), indent='\t', ensure_ascii=False) + '\n')
 
+    def test_refresh_keeps_crlf_history_bytes(self):
+        history = self.history.replace('\n', '\r\n')
+        (self.root / 'changelog.txt').write_bytes(history.encode())
+        (self.source / 'changelog.txt').write_bytes(history.encode())
+        finalize(self.root, '2026-11-04', self.source)
+        written = (self.root / 'changelog.txt').read_bytes()
+        newer, older = written.split(b'Version: 0.1.0\r\n', 1)
+        self.assertIn(b'Version: 0.1.1\nDate: 2026-11-04\n', newer)
+        self.assertEqual(older, b'Date: 2020-01-15\r\n  Info:\r\n    - First release.\r\n')
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-11-04')
+        # A later refresh of an already-prepared CRLF checkout leaves those bytes alone.
+        prepared = written
+        finalize(self.root, '2099-01-01')
+        self.assertEqual((self.root / 'changelog.txt').read_bytes(), prepared)
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-11-04')
+        whole = (
+            SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+            '    - No player-facing changes.\n' + self.history
+        ).replace('\n', '\r\n').encode()
+        (self.root / 'changelog.txt').write_bytes(whole)
+        finalize(self.root, '2099-01-01')
+        self.assertEqual((self.root / 'changelog.txt').read_bytes(), whole)
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-11-04')
+
     def test_info_json_gains_date_when_the_key_is_missing(self):
         info = json.loads((self.root / 'info.json').read_text())
         self.assertNotIn('date', info)

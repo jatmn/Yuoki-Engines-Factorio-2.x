@@ -27,7 +27,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from changelog import collect, validate_latest_section, version_parts
 
@@ -65,7 +65,6 @@ def load_layout(path=None):
             raise ValueError(f'Release metadata path must stay inside the repository: {key}')
     if not isinstance(layout['timezone'], str) or not layout['timezone']:
         raise ValueError('Release metadata timezone must be a zone name')
-    ZoneInfo(layout['timezone'])
     return layout
 
 
@@ -92,7 +91,23 @@ def pacific_today(now=None, zone=None):
         now = datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError('Clock instant must be timezone-aware')
-    return now.astimezone(ZoneInfo(zone or LAYOUT['timezone'])).date().isoformat()
+    try:
+        resolved = ZoneInfo(zone or LAYOUT['timezone'])
+    except ZoneInfoNotFoundError as error:
+        raise ValueError('Release metadata timezone must be a zone name') from error
+    return now.astimezone(resolved).date().isoformat()
+
+
+def _read_kept(path):
+    """Read text without translating newlines, so a CRLF checkout stays CRLF.
+
+    Path.read_text() translates newlines, and its newline= argument needs Python 3.13.
+    """
+    return Path(path).read_bytes().decode('utf-8')
+
+
+def _as_lf(text):
+    return text.replace('\r\n', '\n')
 
 
 def split_notes(text):
@@ -123,10 +138,11 @@ def fragment_files(directory):
 
 
 def released_history(text):
-    notes, history = split_notes(text)
+    """Return the published changelog, including its original newline bytes."""
+    notes, _history = split_notes(_as_lf(text))
     if notes is not None:
         raise ValueError('Move player notes out of changelog.txt into changelog/unreleased/<name>.txt')
-    return history
+    return text
 
 
 def collect_notes(directory):
@@ -139,14 +155,14 @@ def collect_notes(directory):
 def load_pending(root, source, layout=None):
     layout = layout or LAYOUT
     if source is None:
-        return collect_notes(notes_dir(root, layout)), released_history((root / layout['changelog']).read_text())
+        return collect_notes(notes_dir(root, layout)), released_history(_read_kept(root / layout['changelog']))
     source = Path(source)
     if source.is_symlink() or not source.is_dir():
         raise ValueError('--notes-from must be a directory')
     changelog = source / layout['changelog']
     if changelog.is_symlink() or not changelog.is_file():
         raise ValueError('--notes-from must contain changelog.txt')
-    return collect_notes(source / layout['notes']), released_history(changelog.read_text())
+    return collect_notes(source / layout['notes']), released_history(_read_kept(changelog))
 
 
 def clear_fragments(root, layout=None):
@@ -161,15 +177,16 @@ def _section_day(section):
 def _assert_newer(version, history, source, layout):
     """The release version must follow the published changelog. Older text is not relinted."""
     published = None
+    normalized = _as_lf(history)
     if source is not None:
         info_path = Path(source) / layout['info']
         if info_path.is_file() and not info_path.is_symlink():
             published = json.loads(info_path.read_text())['version']
             validate_latest_section(history, published)
     if published is None:
-        if not history.startswith(SEPARATOR):
+        if not normalized.startswith(SEPARATOR):
             raise ValueError('Changelog must begin with the Factorio 99-dash separator')
-        line = history[len(SEPARATOR):].split('\n', 1)[0]
+        line = normalized[len(SEPARATOR):].split('\n', 1)[0]
         if not line.startswith('Version: '):
             raise ValueError('Published changelog must start with a version')
         published = line[len('Version: '):]
@@ -280,9 +297,10 @@ def require_stable_dates(info, text):
     text Factorio accepts stays in the changelog and must not be paired with an
     info.json date. Older sections are not rewritten or relinted.
     """
-    if not isinstance(text, str) or not text.startswith(SEPARATOR):
+    normalized = _as_lf(text) if isinstance(text, str) else ''
+    if not isinstance(text, str) or not normalized.startswith(SEPARATOR):
         raise ValueError('Changelog must begin with the Factorio 99-dash separator')
-    section = text.split(SEPARATOR, 2)[1]
+    section = normalized.split(SEPARATOR, 2)[1]
     stamped = _section_day(section)
     if _copyable_day(stamped):
         if info.get('date') != stamped:
@@ -299,7 +317,7 @@ def package_metadata(root, layout=None):
     """
     layout = layout or LAYOUT
     info = read_info(root, layout)
-    text = (root / layout['changelog']).read_text()
+    text = _read_kept(root / layout['changelog'])
     if collect_notes(notes_dir(root, layout)) is not None:
         raise ValueError('Finalize and remove player changelog fragments before building a release')
     require_stable_dates(info, text)
@@ -313,14 +331,15 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     info = read_info(root, layout)
     day = pacific_today(now, layout['timezone']) if day is None else date.fromisoformat(day).isoformat()
     path = root / layout['changelog']
-    text = path.read_text()
+    text = _read_kept(path)
+    normalized = _as_lf(text)
     header = SEPARATOR + f'Version: {info["version"]}\n'
     notes, history = load_pending(root, source, layout)
     fragment_files(notes_dir(root, layout))  # Reject a symlink note directory before writing.
-    if source is None and notes is None and text.startswith(header):
+    if source is None and notes is None and normalized.startswith(header):
         # A retry copies a prepared YYYY-MM-DD into info.json and does not pick a new day.
         # Any other date text stays in the changelog. A stale info.json date is removed so packaging agrees.
-        section = text[len(header):].split(SEPARATOR)[0]
+        section = normalized[len(header):].split(SEPARATOR)[0]
         stamped = _section_day(section)
         if _copyable_day(stamped):
             write_info_date(root, stamped, layout)
