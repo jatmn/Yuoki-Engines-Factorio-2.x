@@ -2,6 +2,7 @@
 """Exercise package source boundaries through the real builder and validator."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,7 +22,8 @@ class PackageSourceTests(unittest.TestCase):
         self.root = self.workspace / 'checkout'
         self.root.mkdir()
         (self.root / 'tools').mkdir()
-        for name in ('changelog.py', 'package.py', 'validate_package.py'):
+        for name in ('changelog.py', 'package.py', 'validate_package.py', 'release_metadata.py',
+                     'release-metadata.json'):
             shutil.copy(ROOT / 'tools' / name, self.root / 'tools' / name)
         self.sources = {
             'info.json': json.dumps({
@@ -103,6 +105,72 @@ class PackageSourceTests(unittest.TestCase):
             self.assertFalse(any('/changelog/' in name for name in package.namelist()))
         for file in ('info.json', 'changelog.txt'):
             self.assertEqual((self.root / file).read_text(), self.sources[file])
+
+    def test_snapshot_omits_info_date_and_keeps_the_published_section(self):
+        info = json.loads((self.root / 'info.json').read_text())
+        info['date'] = '2026-12-06'
+        (self.root / 'info.json').write_text(json.dumps(info))
+        dated = self.sources['changelog.txt'].replace(
+            'Version: 1.2.9\n', 'Version: 1.2.9\nDate: 2026-12-06\n', 1)
+        (self.root / 'changelog.txt').write_text(dated)
+        fragment = self.root / 'changelog/unreleased/fix.txt'
+        fragment.parent.mkdir(parents=True)
+        fragment.write_text('  Bugfixes:\n    - Fixed an issue.\n')
+        self.git('add', 'changelog/unreleased')
+        built = self.tool('package.py')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        with zipfile.ZipFile(self.output / 'yi_engines_1.2.10.zip') as package:
+            packaged = json.loads(package.read('yi_engines_1.2.10/info.json'))
+            text = package.read('yi_engines_1.2.10/changelog.txt').decode()
+        self.assertNotIn('date', packaged)
+        self.assertEqual(packaged['version'], '1.2.10')
+        self.assertNotIn('Date:', text.split('Version: 1.2.9\n', 1)[0])
+        self.assertIn('Date: 2026-12-06\n', text)
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-12-06')
+
+    def test_stable_package_requires_matching_info_date(self):
+        dated = self.sources['changelog.txt'].replace(
+            'Version: 1.2.9\n', 'Version: 1.2.9\nDate: 2026-12-06\n', 1)
+        (self.root / 'changelog.txt').write_text(dated)
+        missing = self.tool('package.py')
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn('date', missing.stderr)
+        info = json.loads((self.root / 'info.json').read_text())
+        info['date'] = '1999-01-01'
+        (self.root / 'info.json').write_text(json.dumps(info))
+        mismatch = self.tool('package.py')
+        self.assertNotEqual(mismatch.returncode, 0)
+        self.assertIn('date', mismatch.stderr)
+        info['date'] = '2026-12-06'
+        (self.root / 'info.json').write_text(json.dumps(info))
+        built = self.tool('package.py')
+        self.assertEqual(built.returncode, 0, built.stderr)
+
+    def test_crlf_changelog_packages_without_rewriting_history(self):
+        dated = self.sources['changelog.txt'].replace(
+            'Version: 1.2.9\n', 'Version: 1.2.9\nDate: 2026-12-06\n', 1)
+        crlf = dated.replace('\n', '\r\n').encode()
+        (self.root / 'changelog.txt').write_bytes(crlf)
+        info = json.loads((self.root / 'info.json').read_text())
+        info['date'] = '2026-12-06'
+        (self.root / 'info.json').write_text(json.dumps(info))
+        built = self.tool('package.py')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        with zipfile.ZipFile(self.output / 'yi_engines_1.2.9.zip') as package:
+            self.assertEqual(package.read('yi_engines_1.2.9/changelog.txt'), crlf)
+        self.assertEqual((self.root / 'changelog.txt').read_bytes(), crlf)
+
+    def test_packaging_import_does_not_need_timezone_data(self):
+        zone = self.workspace / 'empty-tz'
+        zone.mkdir()
+        env = os.environ.copy()
+        env['PYTHONTZPATH'] = str(zone)
+        result = subprocess.run(
+            [sys.executable, '-B', '-c', 'import package'],
+            cwd=ROOT / 'tools', env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('ZoneInfoNotFoundError', result.stderr)
 
     def test_invalid_fragment_fails_before_build(self):
         fragment = self.root / 'changelog/unreleased/fix.txt'

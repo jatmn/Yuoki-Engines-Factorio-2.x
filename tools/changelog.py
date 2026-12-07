@@ -1,5 +1,4 @@
 """Read Factorio changelog fragments and preserve the published history."""
-from datetime import date
 from pathlib import PurePosixPath
 import re
 import stat
@@ -117,13 +116,6 @@ def validate_latest_section(text, expected):
         raise ValueError('Newest changelog section contains another Version header; check separators')
     if not any(line.startswith('    - ') and line[6:].strip() for line in lines[1:]):
         raise ValueError('Newest changelog section must contain entries')
-
-
-def prepared_date(text, version):
-    header = SEPARATOR + f'Version: {version}\nDate: '
-    if text.startswith(header):
-        return date.fromisoformat(text[len(header):].partition('\n')[0]).isoformat()
-    return None
 
 
 def section(version, body, day=None):
