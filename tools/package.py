@@ -12,6 +12,7 @@ from changelog import (
     collect, fragment_files, next_snapshot_version, section, tracked_files, validate_latest_section,
     version_parts,
 )
+from release_metadata import require_stable_dates
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,11 +42,15 @@ def package_inputs():
     validate_latest_section(history, info['version'])
     notes = collect(fragment_files(ROOT, tracked), snapshot=True)
     if notes:
+        # The snapshot section has no Date line, so it must not keep the previous release's day.
+        info.pop('date', None)
         info['version'] = next_snapshot_version(parts)
         overrides = {
             'info.json': (json.dumps(info, indent=2, ensure_ascii=False) + '\n').encode('utf-8'),
             'changelog.txt': (section(info['version'], notes) + history).encode('utf-8'),
         }
+    else:
+        require_stable_dates(info, history)
     sources = []
     for file in tracked:
         relative = Path(file)

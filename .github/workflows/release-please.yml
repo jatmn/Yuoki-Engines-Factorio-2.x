@@ -131,14 +131,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Remember the previous release proposal
-        run: |
-          # Release Please can replace its branch when regenerating the proposal.
-          ref="refs/remotes/origin/$RELEASE_BRANCH"
-          if git cat-file -e "$ref:changelog.txt" 2>/dev/null; then
-            git show "$ref:changelog.txt" > "$RUNNER_TEMP/previous-changelog.txt"
-          fi
-
       # Run after publication so the next PR sees the newly published version.
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         id: propose
@@ -203,11 +195,11 @@ jobs:
           git worktree add --detach "$tree" "$head"
           source="$PWD"
           cd "$tree"
-          args=(--notes-from "$source" --date "$(date -u +%F)")
-          if [ -f "$RUNNER_TEMP/previous-changelog.txt" ]; then
-            args+=(--previous-changelog "$RUNNER_TEMP/previous-changelog.txt")
-          fi
-          python3 tools/prepare_release.py "${args[@]}"
+          # Last refresh wins. finalize writes today in the configured timezone
+          # (America/Los_Angeles unless tools/release-metadata.json overrides it)
+          # into the newest changelog section and info.json. --date can override
+          # that day; this job does not pass one. Older sections stay as recorded.
+          python3 tools/release_metadata.py --notes-from "$source"
           git add -u
           python3 tools/prepare_release.py --tag "v$(cat .github/version.txt)"
           if git diff --cached --quiet; then exit 0; fi

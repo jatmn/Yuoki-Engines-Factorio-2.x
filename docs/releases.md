@@ -31,9 +31,21 @@ in `info.json`, `.github/version.txt` and the release manifest.
    (`8d777d015e36d93d2757a290c3f3f32a49c11280`, PR #9).
 2. The workflow groups the fragments on `main` by Factorio category, writes a
    new section to `changelog.txt` on the release PR, and removes the fragments
-   there. Later changes to the fragments refresh the proposal and keep the
-   first preparation date for that version. A release without fragments gets
-   a “No player-facing changes” entry.
+   there. `tools/changelog.py` assembles those notes, the same way a development
+   package does. `tools/release_metadata.py` then stamps that refresh's calendar
+   day (`YYYY-MM-DD`) into the newest section and the top-level `date` in
+   `info.json`, adding the key when it is missing. The day is today in the
+   configured timezone, `America/Los_Angeles` unless `tools/release-metadata.json`
+   or `--config` sets another. The release workflow does not pass a date.
+   `--date` is an explicit override. A later refresh overwrites that pending
+   day in both files. Older released sections keep the dates they were
+   published with; they are not backfilled or reformatted. A release without
+   fragments gets a “No player-facing changes” entry. The GitHub release ZIP
+   is built from those committed files. Nothing applies a second date when the
+   release PR merges or when the package is built. A stable package requires
+   `info.json`'s `date` to match a real `YYYY-MM-DD` on the newest changelog
+   section. Other date text Factorio accepts stays in the changelog and is
+   packaged without an `info.json` date.
 3. Review both changelogs and the successful `CI result` on the finalized
    release PR. If the package check fails just after Release Please updates
    the version records, wait for the finalizing commit and its checks. Keep
@@ -150,10 +162,15 @@ python3 tools/prepare_release.py --tag v1.3.2
 The normal `tools/package.py` and `tools/validate_package.py` commands build
 development ZIPs. Tracked fragments appear in a snapshot of `changelog.txt`
 and `info.json` inside the ZIP. The snapshot uses the next valid numeric
-version, carrying into the minor or major component if needed. Stage new
-fragments before building locally. A snapshot can share the eventual release's
-version. Start upgrade tests from the previous published version so Factorio
-detects the version change.
+version, carrying into the minor or major component if needed. That snapshot
+leaves `date` out of `info.json`, because its new changelog section has no
+date; the previous release's day stays on disk and on the published section.
+Stage new fragments before building locally. A snapshot can share the eventual
+release's version. Start upgrade tests from the previous published version so
+Factorio detects the version change. A stable package, including
+`tools/prepare_release.py --tag vX.Y.Z` on a release checkout, requires the
+committed `info.json` date to match a real `YYYY-MM-DD` on the newest
+changelog section.
 
 ## Verified requirements and sources
 

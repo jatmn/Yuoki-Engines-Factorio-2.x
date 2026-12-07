@@ -18,7 +18,8 @@ def classify(paths):
         if path.endswith('.py') or path in {'.ruff.toml', '.github/workflows/python.yml'}:
             checks['python'] = True
         if path in {'.github/release-please-config.json',
-                    '.github/.release-please-manifest.json', '.github/version.txt'}:
+                    '.github/.release-please-manifest.json', '.github/version.txt',
+                    'tools/release-metadata.json'}:
             checks['python'] = True
         if path.startswith('.github/workflows/'):
             checks['workflows'] = True
@@ -32,7 +33,8 @@ def classify(paths):
         )
         if shipped or path in {
             'tools/package.py', 'tools/validate_package.py', 'tools/changelog.py',
-            'tools/prepare_release.py', '.github/workflows/package.yml',
+            'tools/prepare_release.py', 'tools/release_metadata.py',
+            'tools/release-metadata.json', '.github/workflows/package.yml',
             '.github/.release-please-manifest.json', '.github/version.txt',
         }:
             checks['package'] = True
