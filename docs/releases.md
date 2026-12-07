@@ -34,7 +34,8 @@ in `info.json`, `.github/version.txt` and the release manifest.
    there. `tools/changelog.py` assembles those notes, the same way a development
    package does. `tools/release_metadata.py` then stamps that refresh's calendar
    day (`YYYY-MM-DD`) into the newest section and the top-level `date` in
-   `info.json`, adding the key when it is missing. The day is today in the
+   `info.json`, adding the key when it is missing. That write keeps the file's
+   existing indentation, and uses two spaces when the file has none. The day is today in the
    configured timezone, `America/Los_Angeles` unless `tools/release-metadata.json`
    or `--config` sets another. The release workflow does not pass a date.
    `--date` is an explicit override. A later refresh overwrites that pending

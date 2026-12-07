@@ -214,17 +214,34 @@ def _replace_text(path, text):
             os.unlink(temporary)
 
 
-def _render_info(info):
+def _info_indent(text):
+    """The indent of the first nested line, or two spaces when the file shows none."""
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        prefix = line[:len(line) - len(line.lstrip(' \t'))]
+        if not prefix:
+            continue
+        if set(prefix) == {' '}:
+            return len(prefix)
+        if set(prefix) == {'\t'}:
+            return prefix
+        break
+    return 2
+
+
+def _render_info(info, indent=2):
     if not isinstance(info, dict):
         raise ValueError('info.json must be a JSON object')
-    return json.dumps(info, indent=2, ensure_ascii=False) + '\n'
+    return json.dumps(info, indent=indent, ensure_ascii=False) + '\n'
 
 
 def write_info_date(root, day, layout=None):
     """Set info.json's top-level date, keeping every other field. The key sits after version."""
     layout = layout or LAYOUT
     path = root / layout['info']
-    info = json.loads(path.read_text())
+    original = path.read_text()
+    info = json.loads(original)
     if not isinstance(info, dict):
         raise ValueError('info.json must be a JSON object')
     ordered = {}
@@ -236,8 +253,8 @@ def write_info_date(root, day, layout=None):
             ordered['date'] = day
     if 'date' not in ordered:
         ordered['date'] = day
-    rendered = _render_info(ordered)
-    if path.read_text() != rendered:
+    rendered = _render_info(ordered, _info_indent(original))
+    if original != rendered:
         _replace_text(path, rendered)
 
 
@@ -245,13 +262,15 @@ def clear_info_date(root, layout=None):
     """Remove info.json's top-level date when a prepared section has none to copy."""
     layout = layout or LAYOUT
     path = root / layout['info']
-    info = json.loads(path.read_text())
+    original = path.read_text()
+    info = json.loads(original)
     if not isinstance(info, dict):
         raise ValueError('info.json must be a JSON object')
     if 'date' not in info:
         return
-    rendered = _render_info({key: value for key, value in info.items() if key != 'date'})
-    _replace_text(path, rendered)
+    rendered = _render_info({key: value for key, value in info.items() if key != 'date'}, _info_indent(original))
+    if original != rendered:
+        _replace_text(path, rendered)
 
 
 def require_stable_dates(info, text):

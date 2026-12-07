@@ -513,6 +513,43 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertIn('Date: 30. 10. 2026\n', older)
         self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2031-02-03')
 
+    def test_refresh_keeps_existing_info_json_indentation(self):
+        four = json.dumps(
+            {'name': 'example-mod', 'version': '0.1.1', 'title': 'Example', 'author': 'tester'},
+            indent=4,
+        ) + '\n'
+        (self.root / 'info.json').write_text(four)
+        finalize(self.root, '2026-11-04', self.source)
+        written = (self.root / 'info.json').read_text()
+        self.assertIn('\n    "date": "2026-11-04"', written)
+        self.assertEqual(written, json.dumps(json.loads(written), indent=4, ensure_ascii=False) + '\n')
+        # A retry that drops a stale date keeps that same indent.
+        legacy = (SEPARATOR + 'Version: 0.1.1\nDate: 30. 10. 2026\n  Info:\n'
+                  '    - No player-facing changes.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(legacy)
+        finalize(self.root, '2026-12-01')
+        cleared = (self.root / 'info.json').read_text()
+        self.assertNotIn('"date"', cleared)
+        self.assertEqual(cleared, json.dumps(json.loads(cleared), indent=4, ensure_ascii=False) + '\n')
+        # A file with no indent gets the two-space default.
+        (self.root / 'info.json').write_text(
+            '{"name": "example-mod", "version": "0.1.1", "title": "Example", "author": "tester"}\n')
+        (self.root / 'changelog.txt').write_text(self.history)
+        finalize(self.root, '2026-11-04', self.source)
+        defaulted = (self.root / 'info.json').read_text()
+        self.assertTrue(defaulted.startswith('{\n  "name"'))
+        self.assertIn('\n  "date": "2026-11-04"', defaulted)
+        tabbed = json.dumps(
+            {'name': 'example-mod', 'version': '0.1.1', 'title': 'Example', 'author': 'tester'},
+            indent='\t',
+        ) + '\n'
+        (self.root / 'info.json').write_text(tabbed)
+        (self.root / 'changelog.txt').write_text(self.history)
+        finalize(self.root, '2026-11-04', self.source)
+        tabbed_out = (self.root / 'info.json').read_text()
+        self.assertIn('\n\t"date": "2026-11-04"', tabbed_out)
+        self.assertEqual(tabbed_out, json.dumps(json.loads(tabbed_out), indent='\t', ensure_ascii=False) + '\n')
+
     def test_info_json_gains_date_when_the_key_is_missing(self):
         info = json.loads((self.root / 'info.json').read_text())
         self.assertNotIn('date', info)
