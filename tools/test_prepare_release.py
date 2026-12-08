@@ -1706,6 +1706,9 @@ class ReleaseDateStamp(unittest.TestCase):
             r'name: Checkout main for player notes\n'
             r'        if: inputs\.retry_tag != \'\' \|\| steps\.main_run\.outputs\.superseded != \'true\'',
         )
+        propose_step = release_marker + workflow.split(release_marker, 2)[2].split('\n      - name:', 1)[0]
+        self.assertIn("retry_tag != ''", propose_step)
+        self.assertIn('superseded', propose_step)
 
 
 class FragmentGrammarTests(unittest.TestCase):

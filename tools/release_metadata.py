@@ -242,6 +242,8 @@ def validate_notes(text, expected):
         elif line.startswith('    - '):
             if category is None:
                 raise ValueError('Changelog entry lacks a category or preceding entry')
+            if not line[6:].strip():
+                raise ValueError('Changelog entry is empty')
             close_entry()
             current = [line]
             has_entry = True
@@ -483,6 +485,8 @@ def require_stable_dates(info, text):
         date_headers += 1
         if date_headers > 1:
             raise ValueError('Duplicate changelog date')
+        if not line.startswith('Date: '):
+            raise ValueError('Stable release date header must use "Date: " spacing')
         value = _date_line_value(line)
         if value is None:
             continue
@@ -619,6 +623,18 @@ def _section_slice(text):
     if second is None:
         return text, ''
     return text[:second.start()], text[second.start():]
+
+
+def _strip_blank_pending_date(head):
+    """Remove a blank `Date:` header from the newest section."""
+    match = re.search(r'(?m)^Date:[^\r\n]*(?:\r?\n)?', head)
+    if match is None:
+        return head
+    line_end = match.end()
+    line = head[match.start():line_end].splitlines()[0]
+    if _date_line_value(line) is not None:
+        return head
+    return head[:match.start()] + head[line_end:]
 
 
 def _replace_pending_date(head, day):
@@ -774,15 +790,17 @@ def _origin_configured(root):
     return 'origin' in listed.stdout.split()
 
 
-def _assert_date_may_restamp(root, version):
-    """Refuse a local --date restamp once this version's release tag exists.
+def _assert_date_may_restamp(root, version, *, require_git=True):
+    """Refuse to stamp a version that already has a release tag.
 
     The release workflow never passes --date. A directory with no git metadata has
-    no tag to check. A nested --root inside a work tree still sees local and
-    remote tags through that checkout.
+    no tag to check unless an explicit ``--date`` restamp was requested.
+    A nested ``--root`` inside a work tree still sees local and remote tags.
     """
     if shutil.which('git') is None:
-        raise ValueError('git is required for a local --date restamp')
+        if require_git or _git_metadata_on_path(root):
+            raise ValueError('git is required for a local --date restamp')
+        return
     inside = _git(root, 'rev-parse', '--is-inside-work-tree')
     if inside.returncode != 0:
         if _git_metadata_on_path(root):
@@ -842,7 +860,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     elif not _copyable_day(day):
         raise ValueError('Release day must be YYYY-MM-DD')
     if explicit_day:
-        _assert_date_may_restamp(root, info['version'])
+        _assert_date_may_restamp(root, info['version'], require_git=True)
     path = root / layout['changelog']
     text = _read_kept(path)
     normalized = _as_lf(text)
@@ -868,6 +886,10 @@ def finalize(root, day=None, source=None, now=None, layout=None):
             write_info_date(root, stamped, layout)
         else:
             clear_info_date(root, layout)
+            head, older = _section_slice(normalized)
+            cleaned = _strip_blank_pending_date(head)
+            if cleaned != head:
+                path.write_text(cleaned + older)
         clear_fragments(root, layout)
         return
     # PFW already committed the pending section (0.5.1). A --notes-from refresh
@@ -877,7 +899,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     # fragments belong to the next release. Older section bytes stay put.
     # A newer release version still prepends.
     if source is not None and _newest_version(history) == info['version']:
-        _assert_date_may_restamp(root, info['version'])
+        _assert_date_may_restamp(root, info['version'], require_git=False)
         _source_version(history, source, layout)
         _commit_validated_notes(
             path, stamp_current_section(history, notes, day), info,
@@ -886,7 +908,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     # An explicit source is authoritative, including when its last note was withdrawn.
     # `history` is every older section, unchanged. Only this newest section gets `day`.
     _assert_newer(info['version'], history, source, layout)
-    _assert_date_may_restamp(root, info['version'])
+    _assert_date_may_restamp(root, info['version'], require_git=False)
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'
     result = header + f'Date: {day}\n' + body + history
     _commit_validated_notes(
