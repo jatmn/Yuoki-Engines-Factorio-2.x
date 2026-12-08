@@ -1622,8 +1622,9 @@ class ReleaseDateStamp(unittest.TestCase):
         nested = self.root / 'mod'
         nested.mkdir()
         with patch('release_metadata._git_metadata_on_path', return_value=True):
-            with patch('release_metadata._git', return_value=subprocess.CompletedProcess(
-                    [], 128, stdout='', stderr='fatal: not a git repository')):
+            from release_metadata import _GitRun
+            with patch('release_metadata._git', return_value=_GitRun(
+                    ('git',), 128, '', 'fatal: not a git repository')):
                 with self.assertRaisesRegex(ValueError, 'Could not read this checkout as a git work tree'):
                     _assert_date_may_restamp(nested, '0.1.1')
 
@@ -1638,18 +1639,19 @@ class ReleaseDateStamp(unittest.TestCase):
 
     def test_origin_lookup_uses_a_timeout(self):
         from release_metadata import _git
+        from release_metadata import _GitRun
         with patch('release_metadata.subprocess.run') as run:
-            run.return_value = subprocess.CompletedProcess([], 0, stdout='', stderr='')
+            run.return_value = _GitRun((), 0, '', '')
             _git(self.root, 'ls-remote', '--exit-code', 'origin', 'refs/tags/v0.0.1', timeout=30)
             self.assertEqual(run.call_args.kwargs['timeout'], 30)
 
     def test_origin_tag_lookup_timeout_is_controlled(self):
-        from release_metadata import _assert_date_may_restamp, _git
+        from release_metadata import _GitRun, _assert_date_may_restamp, _git
         self._git_commit()
         with patch('release_metadata._git') as git_mock:
             def side_effect(root, *args, timeout=None):
                 if args[:2] == ('ls-remote', '--exit-code'):
-                    return subprocess.CompletedProcess([], 124, stdout='', stderr='timed out')
+                    return _GitRun((), 124, '', 'timed out')
                 return _git(root, *args, timeout=timeout)
             git_mock.side_effect = side_effect
             with patch('release_metadata._origin_configured', return_value=True):

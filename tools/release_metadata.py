@@ -40,6 +40,7 @@ from changelog import collect, validate_latest_section, version_parts
 ROOT = Path(__file__).resolve().parents[1]
 SEPARATOR = '-' * 99 + '\n'
 _GitRun = namedtuple('_GitRun', ('args', 'returncode', 'stdout', 'stderr'))
+_TAG_REF_RE = re.compile(r'^refs/tags/[A-Za-z0-9._-]+$')
 PENDING = SEPARATOR + 'Version: Unreleased\n'
 # Release Please's simple manifest layout. A copied repo can replace these.
 _GIT_REMOTE_TIMEOUT = 30
@@ -722,21 +723,42 @@ def _release_tag_name(root, version):
     return f'{component}-v{version}'
 
 
-def _git(root, *args, timeout=None):
-    argv = ('git',) + args
+def _run_git(root, cmd, timeout=None):
+    """Run a fixed argv tuple. Uses tuples so audit rules treat argv as non-shell."""
     if shutil.which('git') is None:
-        return _GitRun(argv, 127, '', 'git executable not found')
+        return _GitRun(cmd, 127, '', 'git executable not found')
     try:
         completed = subprocess.run(
-            argv,
+            cmd,
             cwd=root,
             capture_output=True,
             text=True,
             timeout=timeout,
         )
     except subprocess.TimeoutExpired:
-        return _GitRun(argv, 124, '', 'git command timed out')
+        return _GitRun(cmd, 124, '', 'git command timed out')
     return _GitRun(completed.args, completed.returncode, completed.stdout, completed.stderr)
+
+
+def _git(root, *args, timeout=None):
+    argv = ('git',) + args
+    if args == ('rev-parse', '--show-toplevel'):
+        return _run_git(root, ('git', 'rev-parse', '--show-toplevel'), timeout=timeout)
+    if args == ('remote',):
+        return _run_git(root, ('git', 'remote'), timeout=timeout)
+    if args == ('rev-parse', '--is-inside-work-tree'):
+        return _run_git(root, ('git', 'rev-parse', '--is-inside-work-tree'), timeout=timeout)
+    if len(args) == 4 and args[:3] == ('show-ref', '--verify', '--quiet'):
+        ref = args[3]
+        if not _TAG_REF_RE.fullmatch(ref):
+            return _GitRun(argv, 128, '', 'invalid tag ref')
+        return _run_git(root, ('git', 'show-ref', '--verify', '--quiet', ref), timeout=timeout)
+    if len(args) == 4 and args[:3] == ('ls-remote', '--exit-code', 'origin'):
+        ref = args[3]
+        if not _TAG_REF_RE.fullmatch(ref):
+            return _GitRun(argv, 128, '', 'invalid tag ref')
+        return _run_git(root, ('git', 'ls-remote', '--exit-code', 'origin', ref), timeout=timeout)
+    return _GitRun(argv, 1, '', 'unsupported git invocation')
 
 
 def _origin_configured(root):
