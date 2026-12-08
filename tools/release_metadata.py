@@ -660,6 +660,19 @@ def _release_please_config_root(root):
     return root
 
 
+def _release_please_package_key(root):
+    """Release Please ``packages`` key for a nested ``--root`` path."""
+    root = Path(root).resolve()
+    config_root = _release_please_config_root(root).resolve()
+    try:
+        rel = root.relative_to(config_root)
+    except ValueError:
+        return '.'
+    if not rel.parts:
+        return '.'
+    return rel.as_posix()
+
+
 def _git_metadata_on_path(path):
     """True when `path` or a parent directory holds git metadata."""
     current = Path(path).resolve()
@@ -690,7 +703,10 @@ def _release_tag_name(root, version):
     if not isinstance(config, dict):
         raise ValueError('release-please config must be a JSON object')
     packages = config.get('packages')
-    package = packages.get('.') if isinstance(packages, dict) else None
+    package_key = _release_please_package_key(root)
+    package = packages.get(package_key) if isinstance(packages, dict) else None
+    if package is None and isinstance(packages, dict) and package_key != '.':
+        package = packages.get('.')
     include = None
     if isinstance(package, dict):
         include = package.get('include-component-in-tag')
@@ -716,6 +732,10 @@ def _git(root, *args, timeout=None):
     except FileNotFoundError:
         return subprocess.CompletedProcess(
             args=['git', *args], returncode=127, stdout='', stderr='git executable not found',
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            args=['git', *args], returncode=124, stdout='', stderr='git command timed out',
         )
 
 
@@ -754,6 +774,8 @@ def _assert_date_may_restamp(root, version):
     if not _origin_configured(root):
         return
     remote = _git(root, 'ls-remote', '--exit-code', 'origin', ref, timeout=_GIT_REMOTE_TIMEOUT)
+    if remote.returncode == 124:
+        raise ValueError(f'Could not check origin for release tag {tag}')
     if remote.returncode == 2:
         return
     if remote.returncode == 0:
@@ -827,6 +849,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     # fragments belong to the next release. Older section bytes stay put.
     # A newer release version still prepends.
     if source is not None and _newest_version(history) == info['version']:
+        _assert_date_may_restamp(root, info['version'])
         _source_version(history, source, layout)
         _commit_validated_notes(
             path, stamp_current_section(history, notes, day), info,
@@ -835,6 +858,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     # An explicit source is authoritative, including when its last note was withdrawn.
     # `history` is every older section, unchanged. Only this newest section gets `day`.
     _assert_newer(info['version'], history, source, layout)
+    _assert_date_may_restamp(root, info['version'])
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'
     result = header + f'Date: {day}\n' + body + history
     _commit_validated_notes(

@@ -1551,6 +1551,31 @@ class ReleaseDateStamp(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Release tag v0.1.1 already exists'):
             finalize(nested, '2031-04-05')
 
+    def test_nested_root_uses_release_please_package_path_for_tags(self):
+        config = {
+            'include-component-in-tag': True,
+            'packages': {
+                'mod': {'component': 'nested_mod', 'include-component-in-tag': True},
+            },
+        }
+        (self.root / '.github').mkdir(exist_ok=True)
+        (self.root / '.github' / 'release-please-config.json').write_text(json.dumps(config) + '\n')
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        nested = self.root / 'mod'
+        nested.mkdir()
+        (nested / 'info.json').write_text((self.root / 'info.json').read_text())
+        (nested / 'changelog.txt').write_text(text)
+        nested_github = nested / '.github'
+        nested_github.mkdir()
+        for name in ('version.txt', '.release-please-manifest.json'):
+            shutil.copy2(self.root / '.github' / name, nested_github / name)
+        self._git_commit()
+        subprocess.run(['git', 'tag', 'nested_mod-v0.1.1'], cwd=self.root, check=True)
+        with self.assertRaisesRegex(ValueError, 'Release tag nested_mod-v0.1.1 already exists'):
+            finalize(nested, '2031-04-05')
+
     def test_nested_root_uses_checkout_release_please_tag_format(self):
         config = {
             'include-component-in-tag': True,
@@ -1618,6 +1643,19 @@ class ReleaseDateStamp(unittest.TestCase):
             _git(self.root, 'ls-remote', '--exit-code', 'origin', 'refs/tags/v0.0.1', timeout=30)
             self.assertEqual(run.call_args.kwargs['timeout'], 30)
 
+    def test_origin_tag_lookup_timeout_is_controlled(self):
+        from release_metadata import _assert_date_may_restamp, _git
+        self._git_commit()
+        with patch('release_metadata._git') as git_mock:
+            def side_effect(root, *args, timeout=None):
+                if args[:2] == ('ls-remote', '--exit-code'):
+                    return subprocess.CompletedProcess([], 124, stdout='', stderr='timed out')
+                return _git(root, *args, timeout=timeout)
+            git_mock.side_effect = side_effect
+            with patch('release_metadata._origin_configured', return_value=True):
+                with self.assertRaisesRegex(ValueError, 'Could not check origin for release tag'):
+                    _assert_date_may_restamp(self.root, '9.9.9')
+
     def test_release_tag_honors_top_level_include_component_in_tag(self):
         config = {
             'include-component-in-tag': True,
@@ -1633,8 +1671,10 @@ class ReleaseDateStamp(unittest.TestCase):
                     '.github/workflows/release-please.yml').read_text()
         self.assertIn('Skip normal runs superseded on main', workflow)
         self.assertIn('gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha', workflow)
-        release_block = workflow.split('id: release\n', 1)[1].split('\n      - name:', 1)[0]
-        self.assertNotIn('superseded', release_block)
+        release_marker = '      - uses: googleapis/release-please-action@'
+        release_step = release_marker + workflow.split(release_marker, 1)[1].split('\n      - name:', 1)[0]
+        self.assertIn("if: inputs.retry_tag == ''", release_step)
+        self.assertNotIn('superseded', release_step)
         self.assertRegex(
             workflow,
             r'name: Checkout main for player notes\n'
