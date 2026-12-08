@@ -1512,6 +1512,84 @@ class ReleaseDateStamp(unittest.TestCase):
             finalize(self.root, '2031-04-05')
         self.assertIn('Date: 2026-11-04\n', (self.root / 'changelog.txt').read_text())
 
+    def test_blank_date_line_counts_as_missing_for_stable_packages(self):
+        text = (SEPARATOR + 'Version: 0.1.1\nDate:   \n  Info:\n'
+                '    - Kept.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        with self.assertRaisesRegex(ValueError, 'no date'):
+            require_stable_dates({'name': 'example-mod', 'version': '0.1.1'}, text)
+        spaced = text.replace('Date:   \n', 'Date: \n')
+        with self.assertRaisesRegex(ValueError, 'no date'):
+            require_stable_dates({'name': 'example-mod', 'version': '0.1.1'}, spaced)
+
+    def test_unspaced_duplicate_date_is_rejected(self):
+        from release_metadata import validate_notes
+        text = (SEPARATOR + 'Version: 0.1.1\nDate:2026-11-04\nDate: 2026-12-01\n  Info:\n'
+                '    - Kept.\n' + self.history)
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog date'):
+            validate_notes(text, '0.1.1')
+
+    def test_local_retry_rejects_a_newest_section_without_entries(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        with self.assertRaisesRegex(ValueError, 'must contain entries'):
+            finalize(self.root)
+
+    def test_nested_root_checks_release_tags(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        nested = self.root / 'mod'
+        nested.mkdir()
+        for name in ('info.json', 'changelog.txt'):
+            shutil.copy2(self.root / name, nested / name)
+        for rel in ('.github',):
+            shutil.copytree(self.root / rel, nested / rel)
+        self._git_commit()
+        subprocess.run(['git', 'tag', 'v0.1.1'], cwd=self.root, check=True)
+        with self.assertRaisesRegex(ValueError, 'Release tag v0.1.1 already exists'):
+            finalize(nested, '2031-04-05')
+
+    def test_date_restamp_requires_git(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        (self.root / 'changelog.txt').write_text(
+            SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n    - Pending.\n' + self.history)
+        path = os.environ.get('PATH', '')
+        with patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):
+            with patch('release_metadata.shutil.which', return_value=None):
+                with self.assertRaisesRegex(ValueError, 'git is required'):
+                    finalize(self.root, '2026-12-01')
+
+    def test_origin_lookup_uses_a_timeout(self):
+        from release_metadata import _git
+        with patch('release_metadata.subprocess.run') as run:
+            run.return_value = subprocess.CompletedProcess([], 0, stdout='', stderr='')
+            _git(self.root, 'ls-remote', '--exit-code', 'origin', 'refs/tags/v0.0.1', timeout=30)
+            self.assertEqual(run.call_args.kwargs['timeout'], 30)
+
+    def test_release_tag_honors_top_level_include_component_in_tag(self):
+        config = {
+            'include-component-in-tag': True,
+            'packages': {'.': {'component': 'yi_engines'}},
+        }
+        (self.root / '.github').mkdir(exist_ok=True)
+        (self.root / '.github' / 'release-please-config.json').write_text(json.dumps(config) + '\n')
+        from release_metadata import _release_tag_name
+        self.assertEqual(_release_tag_name(self.root, '1.2.3'), 'yi_engines-v1.2.3')
+
+    def test_workflow_skips_superseded_normal_runs_before_release_please(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    '.github/workflows/release-please.yml').read_text()
+        self.assertIn('Skip normal runs superseded on main', workflow)
+        self.assertIn('steps.main_run.outputs.superseded != \'true\'', workflow)
+        self.assertIn('gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha', workflow)
+
+
+class FragmentGrammarTests(unittest.TestCase):
+    def test_trailing_empty_category_is_rejected(self):
+        from changelog import entries
+        with self.assertRaisesRegex(ValueError, 'empty category Changes'):
+            list(entries('  Info:\n    - Kept.\n  Changes:\n', 'trailing.txt'))
+
 
 if __name__ == '__main__':
     unittest.main()
