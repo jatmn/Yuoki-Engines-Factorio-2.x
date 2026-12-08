@@ -562,11 +562,13 @@ def finalize(root, day=None, source=None, now=None, layout=None):
             clear_info_date(root, layout)
         clear_fragments(root, layout)
         return
-    # PFW already committed the pending section (0.5.1). A refresh stamps that
-    # section in place and folds fragments into it, including a local run with
-    # no --notes-from. A source info.json must name that same section. Older
-    # section bytes stay put. A newer release version still prepends.
-    if _newest_version(history) == info['version']:
+    # PFW already committed the pending section (0.5.1). A --notes-from refresh
+    # stamps that section in place and folds fragments into it. A source
+    # info.json must name that same section. A local run does not: on a
+    # published checkout the newest section is the released version, and the
+    # fragments belong to the next release. Older section bytes stay put.
+    # A newer release version still prepends.
+    if source is not None and _newest_version(history) == info['version']:
         _source_version(history, source, layout)
         _commit_changelog_and_info(
             path, stamp_current_section(history, notes, day),

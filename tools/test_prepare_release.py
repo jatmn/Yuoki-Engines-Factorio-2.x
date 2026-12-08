@@ -882,7 +882,7 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertEqual(kept, 'Date: 30. 10. 2026\n  Info:\n    - First release.\n')
         self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-12-08')
 
-    def test_local_same_version_refresh_folds_fragments(self):
+    def test_local_finalize_leaves_a_published_section_and_its_fragments(self):
         older = self.history
         current = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-10-09\n  Changes:\n'
                    '    - Existing note.\n' + older)
@@ -890,20 +890,26 @@ class ReleaseDateStamp(unittest.TestCase):
         self.write_release('0.1.1', info_date='2026-10-09')
         notes = self.root / 'changelog' / 'unreleased'
         notes.mkdir(parents=True)
-        (notes / 'fix.txt').write_text('  Bugfixes:\n    - Local fragment.\n')
+        fragment = notes / 'fix.txt'
+        fragment.write_text('  Bugfixes:\n    - Next release note.\n')
         (notes / 'README.md').write_text('not a player note\n')
-        finalize(self.root, '2026-12-07')
-        text = (self.root / 'changelog.txt').read_text()
-        pending, marker, kept = text.partition(SEPARATOR + 'Version: 0.1.0\n')
-        self.assertEqual(marker, SEPARATOR + 'Version: 0.1.0\n')
-        self.assertIn('Version: 0.1.1\nDate: 2026-12-07\n', pending)
-        self.assertIn('    - Existing note.\n', pending)
-        self.assertIn('    - Local fragment.\n', pending)
-        self.assertNotIn('not a player note', pending)
-        self.assertEqual(text.count('Version: 0.1.1'), 1)
-        self.assertEqual(kept, 'Date: 2020-01-15\n  Info:\n    - First release.\n')
-        self.assertFalse((notes / 'fix.txt').exists())
+        before = (self.root / 'changelog.txt').read_text()
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'Release version must be newer than the published changelog'):
+            finalize(self.root, '2026-12-07')
+        self.assertEqual((self.root / 'changelog.txt').read_text(), before)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+        self.assertEqual(fragment.read_text(), '  Bugfixes:\n    - Next release note.\n')
         self.assertTrue((notes / 'README.md').is_file())
+        # --notes-from is the pending-release context. The same files fold there.
+        self.source = self.note_source('  Bugfixes:\n    - Added from a fragment.\n')
+        finalize(self.root, '2026-12-07', self.source)
+        text = (self.root / 'changelog.txt').read_text()
+        self.assertIn('Version: 0.1.1\nDate: 2026-12-07\n', text)
+        self.assertIn('    - Existing note.\n', text)
+        self.assertIn('    - Added from a fragment.\n', text)
+        self.assertNotIn('Next release note.', text)
+        self.assertTrue(text.endswith(older))
         self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-12-07')
 
     def test_same_version_refresh_checks_source_info_against_its_section(self):
