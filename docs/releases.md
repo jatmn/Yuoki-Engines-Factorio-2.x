@@ -47,18 +47,21 @@ other PRs' fragments, and the three release version records in `info.json`,
    The day is today in the configured timezone, `America/Los_Angeles` unless
    `tools/release-metadata.json` or `--config` sets another. The release workflow does not pass a date.
    `--date` is an explicit override and replaces
-   a date already written on the pending section. A later refresh overwrites
+   a date already written on the pending section. It does not restamp a version
+   whose release tag already exists locally or on `origin`. A later refresh overwrites
    that pending day in both files. Older released sections keep the dates and
    line endings they were published with; they are not backfilled or
    reformatted. A release without fragments gets a “No player-facing changes”
    entry. Folding a fragment into that section removes the placeholder and
    keeps every other line. The GitHub release ZIP is built from those committed files. Nothing
    applies a second date when the release PR merges or when the package is
-   built. A stable package compares the newest section with either line ending
-   and requires `info.json`'s `date` to match a real `YYYY-MM-DD` there. The
+   built. A stable package compares the newest section with either line ending.
+   That section must have a Date line. A `YYYY-MM-DD` value must be a real
+   calendar day, and `info.json`'s `date` must exist and match it. A value such
+   as `2026-02-30` is rejected even when `info.json` has no date. The
    timezone is used only when that day has to be calculated. Other date text
-   Factorio accepts stays in the changelog and is packaged without an
-   `info.json` date.
+   Factorio accepts, such as `06. 12. 2026`, stays in the changelog and is
+   packaged without an `info.json` date.
    Release Please is configured with top-level `"always-update": true`, so an
    open release PR's branch is rebuilt from `main` on every push to `main`,
    including a same-day `docs:` or `chore:` merge that adds a changelog
@@ -204,9 +207,11 @@ date; the previous release's day stays on disk and on the published section.
 Stage new fragments before building locally. A snapshot can share the eventual
 release's version. Start upgrade tests from the previous published version so
 Factorio detects the version change. A stable package, including
-`tools/prepare_release.py --tag vX.Y.Z` on a release checkout, requires the
-committed `info.json` date to match a real `YYYY-MM-DD` on the newest
-changelog section.
+`tools/prepare_release.py --tag vX.Y.Z` on a release checkout, requires a Date
+line on the newest changelog section. A `YYYY-MM-DD` value must be a real
+calendar day, and the committed `info.json` date must match it. An impossible
+day such as `2026-02-30` is rejected even when `info.json` has no date. Other
+date text Factorio accepts is packaged without an `info.json` date.
 
 ## Verified requirements and sources
 

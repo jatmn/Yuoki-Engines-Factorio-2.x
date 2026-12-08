@@ -27,11 +27,11 @@ class PackageSourceTests(unittest.TestCase):
             shutil.copy(ROOT / 'tools' / name, self.root / 'tools' / name)
         self.sources = {
             'info.json': json.dumps({
-                'name': 'yi_engines', 'version': '1.2.9', 'title': 'yi_engines',
+                'name': 'yi_engines', 'version': '1.2.9', 'date': '2026-12-06', 'title': 'yi_engines',
                 'author': 'Fixture', 'factorio_version': '2.0', 'dependencies': ['base >= 2.0.42'],
             }),
             'LICENSE.md': 'fixture license and acknowledgments\n',
-            'changelog.txt': '-' * 99 + '\nVersion: 1.2.9\n  Changes:\n    - Published notes.\n',
+            'changelog.txt': '-' * 99 + '\nVersion: 1.2.9\nDate: 2026-12-06\n  Changes:\n    - Published notes.\n',
         }
         for name in ('data.lua', 'data-updates.lua', 'data-final-fixes.lua', 'settings.lua'):
             self.sources[name] = 'return true\n'
@@ -107,12 +107,6 @@ class PackageSourceTests(unittest.TestCase):
             self.assertEqual((self.root / file).read_text(), self.sources[file])
 
     def test_snapshot_omits_info_date_and_keeps_the_published_section(self):
-        info = json.loads((self.root / 'info.json').read_text())
-        info['date'] = '2026-12-06'
-        (self.root / 'info.json').write_text(json.dumps(info))
-        dated = self.sources['changelog.txt'].replace(
-            'Version: 1.2.9\n', 'Version: 1.2.9\nDate: 2026-12-06\n', 1)
-        (self.root / 'changelog.txt').write_text(dated)
         fragment = self.root / 'changelog/unreleased/fix.txt'
         fragment.parent.mkdir(parents=True)
         fragment.write_text('  Bugfixes:\n    - Fixed an issue.\n')
@@ -129,9 +123,9 @@ class PackageSourceTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-12-06')
 
     def test_stable_package_requires_matching_info_date(self):
-        dated = self.sources['changelog.txt'].replace(
-            'Version: 1.2.9\n', 'Version: 1.2.9\nDate: 2026-12-06\n', 1)
-        (self.root / 'changelog.txt').write_text(dated)
+        info = json.loads((self.root / 'info.json').read_text())
+        del info['date']
+        (self.root / 'info.json').write_text(json.dumps(info))
         missing = self.tool('package.py')
         self.assertNotEqual(missing.returncode, 0)
         self.assertIn('date', missing.stderr)
@@ -147,13 +141,8 @@ class PackageSourceTests(unittest.TestCase):
         self.assertEqual(built.returncode, 0, built.stderr)
 
     def test_crlf_changelog_packages_without_rewriting_history(self):
-        dated = self.sources['changelog.txt'].replace(
-            'Version: 1.2.9\n', 'Version: 1.2.9\nDate: 2026-12-06\n', 1)
-        crlf = dated.replace('\n', '\r\n').encode()
+        crlf = self.sources['changelog.txt'].replace('\n', '\r\n').encode()
         (self.root / 'changelog.txt').write_bytes(crlf)
-        info = json.loads((self.root / 'info.json').read_text())
-        info['date'] = '2026-12-06'
-        (self.root / 'info.json').write_text(json.dumps(info))
         built = self.tool('package.py')
         self.assertEqual(built.returncode, 0, built.stderr)
         with zipfile.ZipFile(self.output / 'yi_engines_1.2.9.zip') as package:
