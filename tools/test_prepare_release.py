@@ -685,6 +685,18 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertIn('Date: 2026-11-04\n', pending)
         self.assertEqual(older, 'Date: 2020-01-15\n  Info:\n    - First release.\n')
 
+    def test_local_retry_strips_blank_date_preserves_crlf_history(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        crlf_older = (SEPARATOR + 'Version: 0.1.0\r\nDate: 2020-01-15\r\n  Info:\r\n'
+                      '    - First release.\r\n')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate:\n  Info:\n    - Pending.\n' + crlf_older)
+        (self.root / 'changelog.txt').write_text(text)
+        finalize(self.root)
+        raw = (self.root / 'changelog.txt').read_bytes()
+        self.assertNotIn('date', json.loads((self.root / 'info.json').read_text()))
+        self.assertNotIn(b'Date:', raw.split(SEPARATOR.encode() + b'Version: 0.1.1', 1)[0])
+        self.assertIn(b'\r\n', raw.split(SEPARATOR.encode() + b'Version: 0.1.0', 1)[1])
+
     def test_local_retry_rejects_unspaced_date_header(self):
         self.write_release('0.1.1')
         text = (SEPARATOR + 'Version: 0.1.1\nDate:2026-11-04\n  Info:\n'

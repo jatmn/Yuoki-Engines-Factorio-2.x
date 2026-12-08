@@ -628,7 +628,11 @@ def _section_slice(text):
 def _reject_unspaced_date_headers(section):
     """Stable packaging requires Factorio's spaced `Date: ` header form."""
     for line in section.splitlines():
-        if _date_line_header(line) and not line.startswith('Date: '):
+        if not _date_line_header(line):
+            continue
+        if _date_line_value(line) is None:
+            continue
+        if not line.startswith('Date: '):
             raise ValueError('Stable release date header must use "Date: " spacing')
 
 
@@ -897,7 +901,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
             head, older = _section_slice(text)
             cleaned = _strip_blank_pending_date(head)
             if cleaned != head:
-                path.write_text(cleaned + older)
+                path.write_bytes((cleaned + older).encode('utf-8'))
         clear_fragments(root, layout)
         return
     # PFW already committed the pending section (0.5.1). A --notes-from refresh
