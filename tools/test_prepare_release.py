@@ -690,12 +690,11 @@ class ReleaseDateStamp(unittest.TestCase):
         crlf_older = (SEPARATOR + 'Version: 0.1.0\r\nDate: 2020-01-15\r\n  Info:\r\n'
                       '    - First release.\r\n')
         text = (SEPARATOR + 'Version: 0.1.1\nDate:\n  Info:\n    - Pending.\n' + crlf_older)
-        (self.root / 'changelog.txt').write_text(text)
+        expected = (SEPARATOR + 'Version: 0.1.1\n  Info:\n    - Pending.\n' + crlf_older)
+        (self.root / 'changelog.txt').write_bytes(text.encode('utf-8'))
         finalize(self.root)
-        raw = (self.root / 'changelog.txt').read_bytes()
+        self.assertEqual((self.root / 'changelog.txt').read_bytes(), expected.encode('utf-8'))
         self.assertNotIn('date', json.loads((self.root / 'info.json').read_text()))
-        self.assertNotIn(b'Date:', raw.split(SEPARATOR.encode() + b'Version: 0.1.1', 1)[0])
-        self.assertIn(b'\r\n', raw.split(SEPARATOR.encode() + b'Version: 0.1.0', 1)[1])
 
     def test_local_retry_rejects_unspaced_date_header(self):
         self.write_release('0.1.1')
