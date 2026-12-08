@@ -461,6 +461,9 @@ class ReleaseTests(unittest.TestCase):
         notes_dir = self.root / 'changelog' / 'unreleased'
         notes_dir.mkdir(parents=True)
         (notes_dir / 'café.txt').write_text('  Info:\n    - Café note.\n')
+        executable = notes_dir / 'run.txt'
+        executable.write_text('  Info:\n    - Executable note.\n')
+        executable.chmod(0o755)
         (notes_dir / 'README.md').write_text('not a player note\n')
         (notes_dir / '.gitkeep').write_text('\n')
         self.git('config', 'user.name', 'Release fixture')
@@ -472,6 +475,7 @@ class ReleaseTests(unittest.TestCase):
             ['git', '-c', 'core.quotepath=true', 'ls-tree', '-r', sha, '--', 'changelog/unreleased'],
             cwd=self.root, text=True)
         self.assertIn('\\303\\251', quoted)
+        self.assertIn('100755 blob', quoted)
         runner = self.workspace / 'runner-notes'
         runner.mkdir()
         env = {
@@ -484,8 +488,27 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         copied = Path(result.stdout.strip()) / 'changelog' / 'unreleased'
         self.assertEqual((copied / 'café.txt').read_text(), '  Info:\n    - Café note.\n')
+        copied_exec = copied / 'run.txt'
+        self.assertEqual(copied_exec.read_text(), '  Info:\n    - Executable note.\n')
+        self.assertEqual(copied_exec.stat().st_mode & 0o111, 0)
         self.assertFalse((copied / 'README.md').exists())
         self.assertFalse((copied / '.gitkeep').exists())
+        wrapper = self.workspace / 'git-wrappers'
+        wrapper.mkdir()
+        stub = wrapper / 'git'
+        stub.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = ls-tree ]; then exit 128; fi\n'
+            'PATH="${PATH#*:}"\n'
+            'exec git "$@"\n')
+        stub.chmod(0o755)
+        failed = subprocess.run(
+            ['bash', '-e', '-c', script + 'printf %s "$source"\n'],
+            cwd=self.root, capture_output=True, text=True,
+            env={**env, 'PATH': str(wrapper) + os.pathsep + env['PATH']})
+        self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
+        self.assertIn('git ls-tree failed', failed.stderr)
+        self.assertNotIn('player-notes', failed.stdout)
 
 
 class ReleaseDateStamp(unittest.TestCase):
@@ -637,6 +660,17 @@ class ReleaseDateStamp(unittest.TestCase):
         pending, older = self.pending_and_history()
         self.assertIn('Date: 2026-11-04\n', pending)
         self.assertIn('Date: 2020-01-15\n', older)
+
+    def test_local_retry_rejects_invalid_notes_before_updating_info(self):
+        self.write_release('0.1.1', info_date='2020-01-15')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Kept. \n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'whitespace'):
+            finalize(self.root)
+        self.assertEqual((self.root / 'changelog.txt').read_text(), text)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
 
     def test_local_retry_copies_the_prepared_date_into_info_json(self):
         finalize(self.root, '2026-11-04', self.source)
@@ -803,6 +837,10 @@ class ReleaseDateStamp(unittest.TestCase):
             require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\n  Info:\n    - No player-facing changes.\n')
         with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
             require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\nDate: 2026-02-30\n  Info:\n    - Kept.\n')
+        with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
+            require_stable_dates(
+                {'name': 'example-mod', 'version': '0.1.1', 'date': '2026-11-04'},
+                SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\nDate: 2026-02-30\n  Info:\n    - Kept.\n')
         require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\nDate: 06. 12. 2026\n  Info:\n    - Kept.\n')
         require_stable_dates(
             {**plain, 'date': '2026-12-06'},
@@ -1130,6 +1168,34 @@ class ReleaseDateStamp(unittest.TestCase):
             current, '  Changes:\n    - Second recipe.\n' + shared, '2026-12-07')
         self.assertEqual(stamped.count(shared), 2)
         self.assertIn('    - Second recipe.\n', stamped)
+        from release_metadata import validate_notes
+        accepted = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-12-07\n  Changes:\n'
+                    '    - First recipe.\n' + shared
+                    + '    - Second recipe.\n' + shared
+                    + SEPARATOR + 'Version: 0.1.0\nDate: 2020-01-15\n  Info:\n    - Old.\n')
+        validate_notes(accepted, '0.1.1')
+        duplicated = accepted.replace('    - Second recipe.\n', '    - First recipe.\n')
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog entry'):
+            validate_notes(duplicated, '0.1.1')
+        source = self.root / 'shared-source'
+        notes = source / 'changelog' / 'unreleased'
+        notes.mkdir(parents=True)
+        (source / 'changelog.txt').write_text(self.history)
+        (notes / 'one.txt').write_text('  Changes:\n    - First recipe.\n' + shared)
+        (notes / 'two.txt').write_text('  Changes:\n    - Second recipe.\n' + shared)
+        finalize(self.root, '2026-12-07', source)
+        written = (self.root / 'changelog.txt').read_text()
+        self.assertEqual(written.count(shared), 2)
+        self.assertIn('    - First recipe.\n', written)
+        self.assertIn('    - Second recipe.\n', written)
+        (notes / 'one.txt').write_text('  Changes:\n    - Same recipe.\n' + shared)
+        (notes / 'two.txt').write_text('  Changes:\n    - Same recipe.\n' + shared)
+        before = (self.root / 'changelog.txt').read_text()
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog line'):
+            finalize(self.root, '2026-12-08', source)
+        self.assertEqual((self.root / 'changelog.txt').read_text(), before)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
 
     def test_crlf_pending_section_keeps_its_line_endings(self):
         from release_metadata import stamp_current_section
@@ -1218,24 +1284,62 @@ class ReleaseDateStamp(unittest.TestCase):
         )
         self.assertIn('main="$(read_main_tip)"', push_step)
 
-        def tip_check(step):
+        def workflow_comparisons(step):
+            function_at = step.index('          read_main_tip() {')
+            function_tail = step[function_at:]
+            function_end = function_tail.find('\n          }\n')
+            self.assertGreaterEqual(function_end, 0)
             function = '\n'.join(
-                line[10:] for line in step[step.index('          read_main_tip()'):].splitlines())
-            function = function.split('\n}\n', 1)[0] + '\n}\n'
-            check = 'main="$(read_main_tip)"\nif [ "$main" != "$GITHUB_SHA" ]; then\n'
-            check += '  echo "::notice::Main advanced. The newer main run will prepare its notes."\n  exit 0\nfi\n'
-            return function + check
+                line[10:] for line in function_tail[:function_end + len('\n          }\n')].splitlines()) + '\n'
+            checks = []
+            marker = '          main="$(read_main_tip)"\n'
+            start = 0
+            while True:
+                index = step.find(marker, start)
+                if index < 0:
+                    break
+                tail = step[index:]
+                end = tail.find('\n          fi\n')
+                self.assertGreaterEqual(end, 0)
+                chunk = tail[:end + len('\n          fi\n')]
+                checks.append('\n'.join(line[10:] for line in chunk.splitlines()) + '\n')
+                start = index + len(marker)
+            self.assertGreaterEqual(len(checks), 1)
+            return [function + check for check in checks]
 
         probe = git_dir / 'git'
-        probe.write_text('#!/bin/sh\nif [ "$1" = ls-remote ]; then exit 2; fi\nexit 0\n')
+        probe.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = ls-remote ]; then\n'
+            '  if [ -n "$LS_REMOTE_STATUS" ]; then exit "$LS_REMOTE_STATUS"; fi\n'
+            '  printf "%s\\trefs/heads/main\\n" "$LS_REMOTE_SHA"\n'
+            '  exit 0\n'
+            'fi\n'
+            'exit 0\n')
         probe.chmod(0o755)
         env['GITHUB_SHA'] = 'a' * 40
         for step in (finalize_step, push_step):
-            failed = subprocess.run(
-                ['bash', '-e', '-c', tip_check(step)], capture_output=True, text=True, env=env)
-            self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
-            self.assertNotIn('Main advanced', failed.stdout)
-            self.assertIn('git ls-remote failed', failed.stderr)
+            for script in workflow_comparisons(step):
+                failed = subprocess.run(
+                    ['bash', '-e', '-c', script], capture_output=True, text=True,
+                    env={**env, 'LS_REMOTE_STATUS': '2'})
+                self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
+                self.assertNotIn('Main advanced', failed.stdout)
+                self.assertIn('git ls-remote failed', failed.stderr)
+                stale = subprocess.run(
+                    ['bash', '-e', '-c', script + 'echo continued\n'],
+                    capture_output=True, text=True,
+                    env={**env, 'LS_REMOTE_STATUS': '', 'LS_REMOTE_SHA': 'b' * 40})
+                self.assertEqual(stale.returncode, 0, stale.stderr)
+                self.assertIn('Main advanced', stale.stdout)
+                self.assertNotIn('continued', stale.stdout)
+                current = subprocess.run(
+                    ['bash', '-e', '-c', script + 'echo continued\n'],
+                    capture_output=True, text=True,
+                    env={**env, 'LS_REMOTE_STATUS': '', 'LS_REMOTE_SHA': 'a' * 40})
+                self.assertEqual(current.returncode, 0, current.stderr)
+                self.assertIn('continued', current.stdout)
+                self.assertNotIn('Main advanced', current.stdout)
 
     def test_abandonment_rolls_version_and_date_back_with_the_section(self):
         published = SEPARATOR + 'Version: 0.5.1\nDate: 2026-10-09\n  Info:\n    - Published.\n'
@@ -1292,6 +1396,9 @@ class ReleaseDateStamp(unittest.TestCase):
         bad = assembled.replace('    - Pending note.\n', '    - Pending note. \n', 1)
         with self.assertRaisesRegex(ValueError, 'whitespace'):
             validate_notes(bad, '9.9.9')
+        empty = assembled.replace('  Info:\n    - Pending note.\n', '  Info:\n  Changes:\n    - Pending note.\n', 1)
+        with self.assertRaisesRegex(ValueError, 'category has no entry'):
+            validate_notes(empty, '9.9.9')
 
     def test_finalize_checks_notes_before_writing_or_deleting_fragments(self):
         notes = self.root / 'changelog' / 'unreleased'

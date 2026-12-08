@@ -194,27 +194,50 @@ def validate_notes(text, expected):
             if older_version is not None and version <= older_version:
                 raise ValueError('Changelog versions must be unique and newest first')
     category, has_entry, has_date, entries_seen = None, False, False, set()
+    current = None
+
+    def close_entry():
+        # One logical entry is the bullet plus its continuation lines. Two
+        # entries may share a wrapped continuation without being duplicates.
+        nonlocal current
+        if current is None:
+            return
+        key = (category, tuple(current))
+        if key in entries_seen:
+            raise ValueError('Duplicate changelog entry')
+        entries_seen.add(key)
+        current = None
+
     for line in lines:
         if '\t' in line or line.rstrip() != line:
             raise ValueError('Changelog contains tabs or trailing whitespace')
         if not line:
             continue
         if line.startswith('Date: '):
+            close_entry()
             if has_date:
                 raise ValueError('Duplicate changelog date')
             has_date = True
         elif re.fullmatch(r'  \S.*:', line):
+            close_entry()
+            if category is not None and not has_entry:
+                raise ValueError('Changelog category has no entry')
             category, has_entry = line[2:-1], False
-        elif line.startswith('    - ') or line.startswith('      '):
-            if category is None or (line.startswith('      ') and not has_entry):
+        elif line.startswith('    - '):
+            if category is None:
                 raise ValueError('Changelog entry lacks a category or preceding entry')
-            key = (category, line[6:])
-            if key in entries_seen:
-                raise ValueError('Duplicate changelog entry')
-            entries_seen.add(key)
+            close_entry()
+            current = [line]
             has_entry = True
+        elif line.startswith('      '):
+            if category is None or not has_entry or current is None:
+                raise ValueError('Changelog entry lacks a category or preceding entry')
+            current.append(line)
         else:
             raise ValueError('Invalid changelog line')
+    close_entry()
+    if category is not None and not has_entry:
+        raise ValueError('Changelog category has no entry')
 
 
 def notes_dir(root, layout=None):
@@ -432,9 +455,17 @@ def require_stable_dates(info, text):
     if not isinstance(text, str) or not normalized.startswith(SEPARATOR):
         raise ValueError('Changelog must begin with the Factorio 99-dash separator')
     section, _separator, _older = _split_on_separator(normalized[len(SEPARATOR):])
-    stamped = _section_day(section)
-    if not stamped:
+    dates = []
+    for line in section.splitlines():
+        value = _date_line_value(line)
+        if value is None:
+            continue
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) and not _copyable_day(value):
+            raise ValueError('Stable release date is not a real calendar day')
+        dates.append(value)
+    if not dates:
         raise ValueError('Stable release newest changelog section has no date')
+    stamped = dates[0]
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}', stamped):
         if not _copyable_day(stamped):
             raise ValueError('Stable release date is not a real calendar day')
@@ -704,6 +735,9 @@ def finalize(root, day=None, source=None, now=None, layout=None):
         # A stale info.json date is removed so packaging agrees.
         section, _separator, _older = _split_on_separator(normalized[len(header):])
         stamped = _section_day(section)
+        # A retry still writes info.json and removes fragments. Reject a newest
+        # section that fails the same grammar check as a fresh finalization.
+        validate_notes(normalized, info['version'])
         if _copyable_day(stamped):
             write_info_date(root, stamped, layout)
         else:

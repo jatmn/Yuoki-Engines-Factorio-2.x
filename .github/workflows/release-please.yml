@@ -229,12 +229,18 @@ jobs:
           fi
           # Copy main's notes as ordinary files. Skip placeholders. The release
           # branch's copies are not the notes that get folded. NUL records keep
-          # a Git-quoted name such as café.txt intact.
+          # a Git-quoted name such as café.txt intact. The listing is a checked
+          # file: process substitution would hide a failed ls-tree and look like
+          # an empty note set. Both regular blob modes are notes.
           notes="$RUNNER_TEMP/player-notes"
           rm -rf "$notes"
           mkdir -p "$notes/changelog/unreleased"
           git show "$GITHUB_SHA:changelog.txt" > "$notes/changelog.txt"
           git show "$GITHUB_SHA:info.json" > "$notes/info.json"
+          if ! git ls-tree -r -z "$GITHUB_SHA" -- changelog/unreleased > "$RUNNER_TEMP/player-note-list"; then
+            echo "::error::Could not list player notes (git ls-tree failed)." >&2
+            exit 1
+          fi
           while IFS= read -r -d '' entry; do
             [ -n "$entry" ] || continue
             mode="${entry%%$'\t'*}"
@@ -245,12 +251,12 @@ jobs:
               *) echo "::error::Unexpected player-note path: $path"; exit 1 ;;
             esac
             case "$mode" in
-              '100644 blob '*) ;;
+              '100644 blob '* | '100755 blob '*) ;;
               *) echo "::error::Player notes must be a regular file: $path"; exit 1 ;;
             esac
             mkdir -p "$notes/$(dirname "$path")"
             git show "$GITHUB_SHA:$path" > "$notes/$path"
-          done < <(git ls-tree -r -z "$GITHUB_SHA" -- changelog/unreleased)
+          done < "$RUNNER_TEMP/player-note-list"
           source="$notes"
           cd "$tree"
           # Last refresh wins. finalize writes today in the configured timezone
