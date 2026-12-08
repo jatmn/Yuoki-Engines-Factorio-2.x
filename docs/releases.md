@@ -51,7 +51,8 @@ other PRs' fragments, and the three release version records in `info.json`,
    that pending day in both files. Older released sections keep the dates and
    line endings they were published with; they are not backfilled or
    reformatted. A release without fragments gets a “No player-facing changes”
-   entry. The GitHub release ZIP is built from those committed files. Nothing
+   entry. Folding a fragment into that section removes the placeholder and
+   keeps every other line. The GitHub release ZIP is built from those committed files. Nothing
    applies a second date when the release PR merges or when the package is
    built. A stable package compares the newest section with either line ending
    and requires `info.json`'s `date` to match a real `YYYY-MM-DD` there. The

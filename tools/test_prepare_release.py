@@ -665,6 +665,24 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertFalse(any(name.startswith('.changelog.txt.') or name.startswith('.info.json.')
                              for name in os.listdir(self.root)))
 
+        # The changelog replace can succeed and the info.json replace still fail.
+        calls = {'n': 0}
+
+        def fail_info_replace(src, dst):
+            calls['n'] += 1
+            if Path(dst).name == 'info.json':
+                raise OSError('disk full')
+            real_replace(src, dst)
+
+        with patch('release_metadata.os.replace', side_effect=fail_info_replace):
+            with self.assertRaises(OSError):
+                finalize(self.root, '2026-12-01', self.source)
+        self.assertGreaterEqual(calls['n'], 2)
+        self.assertEqual(info_path.read_text(), before_info)
+        self.assertEqual(changelog_path.read_text(), before_changelog)
+        self.assertFalse(any(name.startswith('.changelog.txt.') or name.startswith('.info.json.')
+                             for name in os.listdir(self.root)))
+
         info = json.loads(before_info)
         del info['date']
         info_path.write_text(json.dumps(info, indent=2) + '\n')
@@ -864,6 +882,86 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertEqual(kept, 'Date: 30. 10. 2026\n  Info:\n    - First release.\n')
         self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-12-08')
 
+    def test_local_same_version_refresh_folds_fragments(self):
+        older = self.history
+        current = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-10-09\n  Changes:\n'
+                   '    - Existing note.\n' + older)
+        self.history = current
+        self.write_release('0.1.1', info_date='2026-10-09')
+        notes = self.root / 'changelog' / 'unreleased'
+        notes.mkdir(parents=True)
+        (notes / 'fix.txt').write_text('  Bugfixes:\n    - Local fragment.\n')
+        (notes / 'README.md').write_text('not a player note\n')
+        finalize(self.root, '2026-12-07')
+        text = (self.root / 'changelog.txt').read_text()
+        pending, marker, kept = text.partition(SEPARATOR + 'Version: 0.1.0\n')
+        self.assertEqual(marker, SEPARATOR + 'Version: 0.1.0\n')
+        self.assertIn('Version: 0.1.1\nDate: 2026-12-07\n', pending)
+        self.assertIn('    - Existing note.\n', pending)
+        self.assertIn('    - Local fragment.\n', pending)
+        self.assertNotIn('not a player note', pending)
+        self.assertEqual(text.count('Version: 0.1.1'), 1)
+        self.assertEqual(kept, 'Date: 2020-01-15\n  Info:\n    - First release.\n')
+        self.assertFalse((notes / 'fix.txt').exists())
+        self.assertTrue((notes / 'README.md').is_file())
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-12-07')
+
+    def test_same_version_refresh_checks_source_info_against_its_section(self):
+        older = SEPARATOR + 'Version: 0.1.0\nDate: 2020-01-15\n  Info:\n    - First release.\n'
+        current = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-10-09\n  Changes:\n'
+                   '    - Existing note.\n' + older)
+        self.history = current
+        self.write_release('0.1.1', info_date='2026-10-09')
+        self.source = self.note_source('  Bugfixes:\n    - Added from a fragment.\n')
+        (self.source / 'info.json').write_text(json.dumps({
+            'name': 'example-mod', 'version': '0.1.1', 'title': 'Example', 'author': 'tester',
+            'date': '2026-10-09',
+        }) + '\n')
+        finalize(self.root, '2026-12-07', self.source)
+        self.assertIn('    - Added from a fragment.\n', (self.root / 'changelog.txt').read_text())
+        self.write_release('0.1.1', info_date='2026-10-09')
+        (self.source / 'info.json').write_text(json.dumps({
+            'name': 'example-mod', 'version': '0.1.2', 'title': 'Example', 'author': 'tester',
+        }) + '\n')
+        before = (self.root / 'changelog.txt').read_text()
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'Newest changelog section must match the release version'):
+            finalize(self.root, '2026-12-07', self.source)
+        self.assertEqual((self.root / 'changelog.txt').read_text(), before)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+        self.assertTrue((self.source / 'changelog' / 'unreleased' / 'fix.txt').is_file())
+
+    def test_same_version_refresh_drops_the_no_changes_placeholder(self):
+        older = (SEPARATOR + 'Version: 0.1.0\nDate: 2020-01-15\n  Info:\n'
+                 '    - No player-facing changes.\n')
+        current = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-10-09\n  Info:\n'
+                   '    - No player-facing changes.\n    - Keep this info.\n' + older)
+        self.history = current
+        self.write_release('0.1.1', info_date='2026-10-09')
+        self.source = self.note_source('  Bugfixes:\n    - Added from a fragment.\n')
+        finalize(self.root, '2026-12-07', self.source)
+        text = (self.root / 'changelog.txt').read_text()
+        pending = text[:-len(older)]
+        self.assertNotIn('No player-facing changes.', pending)
+        self.assertIn('    - Keep this info.\n', pending)
+        self.assertIn('    - Added from a fragment.\n', pending)
+        self.assertTrue(text.endswith(older))
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-12-07')
+        # No new fragment: the placeholder stays, including in an older section.
+        self.history = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-10-09\n  Info:\n'
+                        '    - No player-facing changes.\n' + older)
+        self.write_release('0.1.1', info_date='2026-10-09')
+        bare = self.root / 'no-fragments'
+        (bare / 'changelog' / 'unreleased').mkdir(parents=True)
+        (bare / 'changelog.txt').write_text(self.history)
+        (bare / 'changelog' / 'unreleased' / 'README.md').write_text('not a player note\n')
+        finalize(self.root, '2026-12-08', bare)
+        kept = (self.root / 'changelog.txt').read_text()
+        self.assertEqual(kept.count('No player-facing changes.'), 2)
+        self.assertTrue(kept.endswith(older))
+        self.assertNotIn('Bugfixes:', kept)
+        self.assertIn('Date: 2026-12-08\n', kept)
+
     def test_same_version_refresh_keeps_crlf_older_bytes(self):
         older = (SEPARATOR + 'Version: 0.1.0\nDate: 2016-10-23\n  Info:\n'
                  '    - still the published sentence\n').replace('\n', '\r\n').encode()
@@ -998,14 +1096,14 @@ class ReleaseDateStamp(unittest.TestCase):
                     '.github/workflows/release-please.yml').read_text()
         step = workflow.split('      - name: Finalize player notes on the verified release branch\n', 1)[1]
         step = step.split('\n      - name:', 1)[0]
-        self.assertIn('if ! git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then', step)
+        self.assertIn('if git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then', step)
         self.assertNotRegex(step, r'(?m)^          git merge-base --is-ancestor')
         docs = (Path(__file__).resolve().parents[1] / 'docs/releases.md').read_text()
         self.assertIn('`"always-update": true`', docs)
         self.assertIn('branch onto that main commit', docs)
-        guard = step.split('if ! git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then\n', 1)[1]
-        guard = ('if ! git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then\n'
-                 + guard.split('\n          fi\n', 1)[0] + '\nfi\n')
+        self.assertIn('removes the placeholder', docs)
+        start = 'if git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then\n'
+        guard = start + step.split(start, 1)[1].split('\n          fi\n', 1)[0] + '\nfi\n'
         git_dir = self.root / 'bin'
         git_dir.mkdir()
         git = git_dir / 'git'
@@ -1013,15 +1111,24 @@ class ReleaseDateStamp(unittest.TestCase):
         git.chmod(0o755)
         env = {**os.environ, 'PATH': str(git_dir) + os.pathsep + os.environ['PATH'],
                'GITHUB_SHA': 'a' * 40, 'head': 'b' * 40, 'number': '11', 'GIT_EXIT': '1'}
-        stale = subprocess.run(['bash', '-e', '-c', guard], capture_output=True, text=True, env=env)
+        stale = subprocess.run(['bash', '-e', '-c', guard + 'echo continued\n'],
+                               capture_output=True, text=True, env=env)
         self.assertEqual(stale.returncode, 0, stale.stderr)
         self.assertIn('not based on this main commit', stale.stdout)
+        self.assertNotIn('continued', stale.stdout)
         env['GIT_EXIT'] = '0'
         fresh = subprocess.run(['bash', '-e', '-c', guard + 'echo continued\n'],
                                capture_output=True, text=True, env=env)
         self.assertEqual(fresh.returncode, 0, fresh.stderr)
         self.assertIn('continued', fresh.stdout)
         self.assertNotIn('not based on this main commit', fresh.stdout)
+        env['GIT_EXIT'] = '128'
+        broken = subprocess.run(['bash', '-e', '-c', guard + 'echo continued\n'],
+                                capture_output=True, text=True, env=env)
+        self.assertNotEqual(broken.returncode, 0)
+        self.assertIn('git merge-base exited 128', broken.stdout)
+        self.assertNotIn('continued', broken.stdout)
+        self.assertNotIn('not based on this main commit', broken.stdout)
 
     def test_abandonment_rolls_version_and_date_back_with_the_section(self):
         published = SEPARATOR + 'Version: 0.5.1\nDate: 2026-10-09\n  Info:\n    - Published.\n'

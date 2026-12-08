@@ -220,15 +220,26 @@ def _section_day(section):
     return None
 
 
+def _source_version(history, source, layout):
+    """Source info.json version, or None when that file is absent.
+
+    When the file is present its version must be the newest changelog section.
+    The prepend path and the same-version refresh both use this.
+    """
+    if source is None:
+        return None
+    info_path = Path(source) / layout['info']
+    if info_path.is_symlink() or not info_path.is_file():
+        return None
+    published = json.loads(info_path.read_text())['version']
+    validate_latest_section(history, published)
+    return published
+
+
 def _assert_newer(version, history, source, layout):
     """The release version must follow the published changelog. Older text is not relinted."""
-    published = None
+    published = _source_version(history, source, layout)
     normalized = _as_lf(history)
-    if source is not None:
-        info_path = Path(source) / layout['info']
-        if info_path.is_file() and not info_path.is_symlink():
-            published = json.loads(info_path.read_text())['version']
-            validate_latest_section(history, published)
     if published is None:
         if not normalized.startswith(SEPARATOR):
             raise ValueError('Changelog must begin with the Factorio 99-dash separator')
@@ -275,6 +286,17 @@ def _replace_text(path, text):
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def _commit_changelog_and_info(path, text, write_info):
+    """Replace the changelog, then info.json. Restore the changelog if that second write fails."""
+    original = _read_kept(path)
+    _replace_text(path, text)
+    try:
+        write_info()
+    except Exception:
+        _replace_text(path, original)
+        raise
 
 
 def _info_indent(text):
@@ -428,6 +450,10 @@ def _logical_entries(lines):
     return entries
 
 
+# Written when a release has no fragments. A later fragment replaces it.
+_NO_PLAYER_CHANGES = ('    - No player-facing changes.',)
+
+
 def _merge_section_body(section, notes):
     """Keep the pending section's lines. Fragment lines join the matching category."""
     lines = section.splitlines()
@@ -442,6 +468,11 @@ def _merge_section_body(section, notes):
         body_lines.append(line)
     order, grouped = _section_categories('\n'.join(body_lines) + ('\n' if body_lines else ''))
     if notes and notes.strip():
+        if 'Info' in grouped:
+            grouped['Info'] = [
+                line for entry in _logical_entries(grouped['Info'])
+                if entry != _NO_PLAYER_CHANGES for line in entry
+            ]
         extra_order, extra = _section_categories(notes)
         for name in extra_order:
             seen = set(_logical_entries(grouped.get(name, [])))
@@ -515,8 +546,9 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     if source is None and notes is None and normalized.startswith(header):
         if explicit_day:
             # `--date` wins over a date already written on the pending section.
-            _replace_text(path, stamp_current_section(text, None, day))
-            write_info_date(root, day, layout)
+            _commit_changelog_and_info(
+                path, stamp_current_section(text, None, day),
+                lambda: write_info_date(root, day, layout))
             clear_fragments(root, layout)
             return
         # A retry with no explicit day copies a prepared YYYY-MM-DD into info.json
@@ -531,11 +563,14 @@ def finalize(root, day=None, source=None, now=None, layout=None):
         clear_fragments(root, layout)
         return
     # PFW already committed the pending section (0.5.1). A refresh stamps that
-    # section in place and folds fragments into it. Older section bytes stay put.
-    # A newer release version still prepends, which is the shared Engines path below.
-    if source is not None and _newest_version(history) == info['version']:
-        _replace_text(path, stamp_current_section(history, notes, day))
-        write_info_date(root, day, layout)
+    # section in place and folds fragments into it, including a local run with
+    # no --notes-from. A source info.json must name that same section. Older
+    # section bytes stay put. A newer release version still prepends.
+    if _newest_version(history) == info['version']:
+        _source_version(history, source, layout)
+        _commit_changelog_and_info(
+            path, stamp_current_section(history, notes, day),
+            lambda: write_info_date(root, day, layout))
         clear_fragments(root, layout)
         return
     # An explicit source is authoritative, including when its last note was withdrawn.
@@ -543,8 +578,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     _assert_newer(info['version'], history, source, layout)
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'
     result = header + f'Date: {day}\n' + body + history
-    _replace_text(path, result)
-    write_info_date(root, day, layout)
+    _commit_changelog_and_info(path, result, lambda: write_info_date(root, day, layout))
     clear_fragments(root, layout)
 
 
