@@ -723,45 +723,6 @@ def _release_tag_name(root, version):
     return f'{component}-v{version}'
 
 
-def _resolve_git_dir(root):
-    """The `.git` directory for the checkout that owns `root`."""
-    checkout = _release_please_config_root(root)
-    git_entry = checkout / '.git'
-    if git_entry.is_dir():
-        return git_entry
-    if git_entry.is_file():
-        for line in git_entry.read_text().splitlines():
-            if line.startswith('gitdir:'):
-                git_dir = Path(line.split(':', 1)[1].strip())
-                if not git_dir.is_absolute():
-                    git_dir = (checkout / git_dir).resolve()
-                return git_dir
-    return None
-
-
-def _local_tag_ref_exists(root, ref):
-    """Whether `ref` exists in the enclosing checkout without invoking git."""
-    if not _TAG_REF_RE.fullmatch(ref):
-        return None
-    git_dir = _resolve_git_dir(root)
-    if git_dir is None:
-        return None
-    tag_name = ref.removeprefix('refs/tags/')
-    if (git_dir / 'refs' / 'tags' / tag_name).is_file():
-        return True
-    packed = git_dir / 'packed-refs'
-    if packed.is_file():
-        for line in packed.read_text().splitlines():
-            if not line or line.startswith('#') or line.startswith('^'):
-                continue
-            pieces = line.split(' ', 1)
-            if len(pieces) != 2:
-                continue
-            if pieces[1].split(' ', 1)[0] == ref:
-                return True
-    return False
-
-
 def _git(root, *args, timeout=None):
     argv = ('git',) + args
     if shutil.which('git') is None:
@@ -784,6 +745,15 @@ def _git(root, *args, timeout=None):
             completed = subprocess.run(('git', 'rev-parse', '--is-inside-work-tree'), **run_kw)
         except subprocess.TimeoutExpired:
             return _GitRun(('git', 'rev-parse', '--is-inside-work-tree'), 124, '', 'git command timed out')
+        return _GitRun(completed.args, completed.returncode, completed.stdout, completed.stderr)
+    if len(args) == 4 and args[:3] == ('show-ref', '--verify', '--quiet'):
+        ref = args[3]
+        if not _TAG_REF_RE.fullmatch(ref):
+            return _GitRun(argv, 128, '', 'invalid tag ref')
+        try:
+            completed = subprocess.run(('git', 'show-ref', '--verify', '--quiet', ref), **run_kw)
+        except subprocess.TimeoutExpired:
+            return _GitRun(('git', 'show-ref', '--verify', '--quiet', ref), 124, '', 'git command timed out')
         return _GitRun(completed.args, completed.returncode, completed.stdout, completed.stderr)
     if len(args) == 4 and args[:3] == ('ls-remote', '--exit-code', 'origin'):
         ref = args[3]
@@ -822,15 +792,13 @@ def _assert_date_may_restamp(root, version):
         return
     tag = _release_tag_name(root, version)
     ref = f'refs/tags/{tag}'
-    if not _TAG_REF_RE.fullmatch(ref):
-        raise ValueError(f'Could not check local release tag {tag}')
-    local_exists = _local_tag_ref_exists(root, ref)
-    if local_exists is None:
-        raise ValueError(f'Could not check local release tag {tag}')
-    if local_exists:
+    local = _git(root, 'show-ref', '--verify', '--quiet', ref)
+    if local.returncode == 0:
         raise ValueError(
             f'Release tag {tag} already exists; --date cannot restamp a version that has been released'
         )
+    if local.returncode != 1:
+        raise ValueError(f'Could not check local release tag {tag}')
     if not _origin_configured(root):
         return
     remote = _git(root, 'ls-remote', '--exit-code', 'origin', ref, timeout=_GIT_REMOTE_TIMEOUT)

@@ -1536,6 +1536,30 @@ class ReleaseDateStamp(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'must contain entries'):
             finalize(self.root)
 
+    def test_linked_worktree_local_tag_blocks_date_restamp(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        self._git_commit()
+        subprocess.run(['git', 'add', '-A'], cwd=self.root, check=True)
+        subprocess.run(['git', 'commit', '-q', '--amend', '--no-edit'], cwd=self.root, check=True)
+        worktree = self.root.parent / 'linked-wt'
+        subprocess.run(
+            ['git', 'worktree', 'add', '-q', str(worktree), '-b', 'player-notes'],
+            cwd=self.root, check=True)
+        self.addCleanup(
+            lambda: subprocess.run(
+                ['git', 'worktree', 'remove', '-f', str(worktree)],
+                cwd=self.root, check=False, capture_output=True))
+        subprocess.run(['git', 'tag', 'v0.1.1'], cwd=self.root, check=True)
+        before_changelog = (worktree / 'changelog.txt').read_text()
+        before_info = (worktree / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'Release tag v0.1.1 already exists'):
+            finalize(worktree, '2031-04-05')
+        self.assertEqual((worktree / 'changelog.txt').read_text(), before_changelog)
+        self.assertEqual((worktree / 'info.json').read_text(), before_info)
+
     def test_nested_root_checks_release_tags(self):
         self.write_release('0.1.1', info_date='2026-11-04')
         nested = self.root / 'mod'
