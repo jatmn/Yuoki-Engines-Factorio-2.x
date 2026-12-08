@@ -139,14 +139,20 @@ def _split_on_separator(text, start=0):
     return text[start:match.start()], text[match.start():end], text[end:]
 
 
+def _date_line_header(line):
+    """True when `line` is a Factorio changelog `Date:` header."""
+    return line.startswith('Date:')
+
+
 def _date_line_value(line):
     """The text after a `Date:` header, or None when `line` is not one.
 
-    Factorio writes `Date: value` and also accepts `Date:value` without a space.
-    A blank or spaces-only value counts as missing. A refresh replaces an
-    existing header instead of adding a second one.
+    Factorio documents `Date: value` with a space after the colon. An unspaced
+    `Date:value` form is accepted only so a refresh can replace an existing local
+    line without adding a second header. A blank or spaces-only value counts as
+    missing, but the header is still recognized.
     """
-    if not line.startswith('Date:'):
+    if not _date_line_header(line):
         return None
     value = line[5:].lstrip(' ')
     return value if value.strip() else None
@@ -156,7 +162,7 @@ def split_notes(text):
     if not text.startswith(PENDING):
         return None, text
     notes, separator, history = _split_on_separator(text, len(PENDING))
-    if any(_date_line_value(line) is not None for line in notes.splitlines()):
+    if any(_date_line_header(line) for line in notes.splitlines()):
         raise ValueError('Unreleased notes must not have a date')
     return notes, separator + history
 
@@ -220,7 +226,7 @@ def validate_notes(text, expected):
             raise ValueError('Changelog contains tabs or trailing whitespace')
         if not line:
             continue
-        if _date_line_value(line) is not None:
+        if _date_line_header(line):
             close_entry()
             if has_date:
                 raise ValueError('Duplicate changelog date')
@@ -467,14 +473,20 @@ def require_stable_dates(info, text):
         raise ValueError('Changelog must begin with the Factorio 99-dash separator')
     section, _separator, _older = _split_on_separator(normalized[len(SEPARATOR):])
     dates = []
+    date_headers = 0
     for line in section.splitlines():
+        if not _date_line_header(line):
+            continue
+        date_headers += 1
+        if date_headers > 1:
+            raise ValueError('Duplicate changelog date')
         value = _date_line_value(line)
         if value is None:
             continue
         if re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) and not _copyable_day(value):
             raise ValueError('Stable release date is not a real calendar day')
         dates.append(value)
-    if not dates:
+    if date_headers == 0 or not dates:
         raise ValueError('Stable release newest changelog section has no date')
     stamped = dates[0]
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}', stamped):
@@ -571,7 +583,7 @@ def _merge_section_body(section, notes):
     body_lines = []
     skipped_date = False
     for line in lines[1:]:
-        if not skipped_date and _date_line_value(line) is not None:
+        if not skipped_date and _date_line_header(line):
             skipped_date = True
             continue
         body_lines.append(line)
@@ -639,16 +651,39 @@ def stamp_current_section(text, notes, day):
     return SEPARATOR + version_line + '\n' + f'Date: {day}\n' + body + older
 
 
+def _release_please_config_root(root):
+    """The checkout root whose Release Please config and tags define a release."""
+    root = Path(root)
+    top = _git(root, 'rev-parse', '--show-toplevel')
+    if top.returncode == 0 and top.stdout.strip():
+        return Path(top.stdout.strip())
+    return root
+
+
+def _git_metadata_on_path(path):
+    """True when `path` or a parent directory holds git metadata."""
+    current = Path(path).resolve()
+    while True:
+        git_entry = current / '.git'
+        if git_entry.is_symlink() or git_entry.exists():
+            return True
+        parent = current.parent
+        if parent == current:
+            return False
+        current = parent
+
+
 def _release_tag_name(root, version):
     """Tag for `version` from release-please config.
 
     This repo sets include-component-in-tag to false, so the tag is v<version>,
     the same form the release workflow publishes. A config that includes the
     component uses <component>-v<version>. A package entry inherits a missing
-    include-component-in-tag flag from the top level.
+    include-component-in-tag flag from the top level. Config is read from the
+    enclosing checkout root so a nested ``--root`` still matches release tags.
     """
     tag = f'v{version}'
-    config_path = Path(root) / '.github' / 'release-please-config.json'
+    config_path = _release_please_config_root(root) / '.github' / 'release-please-config.json'
     if not config_path.is_file():
         return tag
     config = json.loads(config_path.read_text())
@@ -702,8 +737,7 @@ def _assert_date_may_restamp(root, version):
         raise ValueError('git is required for a local --date restamp')
     inside = _git(root, 'rev-parse', '--is-inside-work-tree')
     if inside.returncode != 0:
-        git_entry = Path(root) / '.git'
-        if git_entry.is_symlink() or git_entry.exists():
+        if _git_metadata_on_path(root):
             raise ValueError('Could not read this checkout as a git work tree; --date cannot restamp')
         return
     if inside.stdout.strip() != 'true':

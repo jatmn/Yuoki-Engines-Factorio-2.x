@@ -55,7 +55,7 @@ jobs:
           fi
 
       - name: Require unfinished publication to be resumed first
-        if: inputs.retry_tag == '' && steps.main_run.outputs.superseded != 'true'
+        if: inputs.retry_tag == ''
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
@@ -69,7 +69,7 @@ jobs:
       # Only a merged Release Please PR creates a release. Keep it unpublished
       # until the exact merged commit has a validated ZIP and finalized notes.
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
-        if: inputs.retry_tag == '' && steps.main_run.outputs.superseded != 'true'
+        if: inputs.retry_tag == ''
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
@@ -138,7 +138,7 @@ jobs:
           gh release edit "$TAG" "${notes[@]}" --draft=false
 
       - name: Checkout main for player notes
-        if: inputs.retry_tag == '' && steps.main_run.outputs.superseded != 'true'
+        if: inputs.retry_tag != '' || steps.main_run.outputs.superseded != 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
@@ -147,7 +147,7 @@ jobs:
 
       # Run after publication so the next PR sees the newly published version.
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
-        if: inputs.retry_tag == '' && steps.main_run.outputs.superseded != 'true'
+        if: inputs.retry_tag != '' || steps.main_run.outputs.superseded != 'true'
         id: propose
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
@@ -157,7 +157,7 @@ jobs:
           skip-github-release: true
 
       - name: Finalize player notes on the verified release branch
-        if: inputs.retry_tag == '' && steps.main_run.outputs.superseded != 'true'
+        if: inputs.retry_tag != '' || steps.main_run.outputs.superseded != 'true'
         id: finalize
         shell: bash
         env:

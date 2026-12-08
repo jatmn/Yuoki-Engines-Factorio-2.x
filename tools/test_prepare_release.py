@@ -837,7 +837,7 @@ class ReleaseDateStamp(unittest.TestCase):
             require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\n  Info:\n    - No player-facing changes.\n')
         with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
             require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\nDate: 2026-02-30\n  Info:\n    - Kept.\n')
-        with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog date'):
             require_stable_dates(
                 {'name': 'example-mod', 'version': '0.1.1', 'date': '2026-11-04'},
                 SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\nDate: 2026-02-30\n  Info:\n    - Kept.\n')
@@ -1542,12 +1542,65 @@ class ReleaseDateStamp(unittest.TestCase):
         nested.mkdir()
         for name in ('info.json', 'changelog.txt'):
             shutil.copy2(self.root / name, nested / name)
-        for rel in ('.github',):
-            shutil.copytree(self.root / rel, nested / rel)
+        nested_github = nested / '.github'
+        nested_github.mkdir()
+        for name in ('version.txt', '.release-please-manifest.json'):
+            shutil.copy2(self.root / '.github' / name, nested_github / name)
         self._git_commit()
         subprocess.run(['git', 'tag', 'v0.1.1'], cwd=self.root, check=True)
         with self.assertRaisesRegex(ValueError, 'Release tag v0.1.1 already exists'):
             finalize(nested, '2031-04-05')
+
+    def test_nested_root_uses_checkout_release_please_tag_format(self):
+        config = {
+            'include-component-in-tag': True,
+            'packages': {'.': {'component': 'yi_engines'}},
+        }
+        (self.root / '.github').mkdir(exist_ok=True)
+        (self.root / '.github' / 'release-please-config.json').write_text(json.dumps(config) + '\n')
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        nested = self.root / 'mod'
+        nested.mkdir()
+        (nested / 'info.json').write_text((self.root / 'info.json').read_text())
+        (nested / 'changelog.txt').write_text(text)
+        nested_github = nested / '.github'
+        nested_github.mkdir()
+        for name in ('version.txt', '.release-please-manifest.json'):
+            shutil.copy2(self.root / '.github' / name, nested_github / name)
+        self._git_commit()
+        subprocess.run(['git', 'tag', 'yi_engines-v0.1.1'], cwd=self.root, check=True)
+        before_info = (nested / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'Release tag yi_engines-v0.1.1 already exists'):
+            finalize(nested, '2031-04-05')
+        self.assertEqual((nested / 'changelog.txt').read_text(), text)
+        self.assertEqual((nested / 'info.json').read_text(), before_info)
+
+    def test_blank_date_header_allows_fragment_fold(self):
+        from release_metadata import stamp_current_section
+        current = (SEPARATOR + 'Version: 0.1.1\nDate:   \n  Info:\n'
+                   '    - Existing note.\n' + self.history)
+        folded = stamp_current_section(current, '  Bugfixes:\n    - Added.\n', '2026-12-07')
+        self.assertIn('Date: 2026-12-07\n', folded)
+        self.assertIn('    - Added.\n', folded)
+        self.assertIn('    - Existing note.\n', folded)
+
+    def test_stable_packaging_rejects_a_second_date_header(self):
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\nDate: 2026-12-01\n  Info:\n'
+                '    - Kept.\n' + self.history)
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog date'):
+            require_stable_dates({'name': 'example-mod', 'version': '0.1.1', 'date': '2026-11-04'}, text)
+
+    def test_unreadable_parent_git_refuses_nested_restamp(self):
+        from release_metadata import _assert_date_may_restamp
+        nested = self.root / 'mod'
+        nested.mkdir()
+        with patch('release_metadata._git_metadata_on_path', return_value=True):
+            with patch('release_metadata._git', return_value=subprocess.CompletedProcess(
+                    [], 128, stdout='', stderr='fatal: not a git repository')):
+                with self.assertRaisesRegex(ValueError, 'Could not read this checkout as a git work tree'):
+                    _assert_date_may_restamp(nested, '0.1.1')
 
     def test_date_restamp_requires_git(self):
         self.write_release('0.1.1', info_date='2026-11-04')
@@ -1575,12 +1628,18 @@ class ReleaseDateStamp(unittest.TestCase):
         from release_metadata import _release_tag_name
         self.assertEqual(_release_tag_name(self.root, '1.2.3'), 'yi_engines-v1.2.3')
 
-    def test_workflow_skips_superseded_normal_runs_before_release_please(self):
+    def test_workflow_superseded_gate_skips_only_player_note_prep(self):
         workflow = (Path(__file__).resolve().parents[1] /
                     '.github/workflows/release-please.yml').read_text()
         self.assertIn('Skip normal runs superseded on main', workflow)
-        self.assertIn('steps.main_run.outputs.superseded != \'true\'', workflow)
         self.assertIn('gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha', workflow)
+        release_block = workflow.split('id: release\n', 1)[1].split('\n      - name:', 1)[0]
+        self.assertNotIn('superseded', release_block)
+        self.assertRegex(
+            workflow,
+            r'name: Checkout main for player notes\n'
+            r'        if: inputs\.retry_tag != \'\' \|\| steps\.main_run\.outputs\.superseded != \'true\'',
+        )
 
 
 class FragmentGrammarTests(unittest.TestCase):
