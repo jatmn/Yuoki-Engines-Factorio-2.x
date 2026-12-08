@@ -46,6 +46,10 @@ def fragment_files(root, tracked):
         if not file.startswith(FRAGMENTS):
             continue
         name = file.removeprefix(FRAGMENTS)
+        # Placeholders keep the directory in git. They are not player notes.
+        # Development packaging lists these tracked paths; skip them before the .txt check.
+        if name in {'README.md', '.gitkeep'}:
+            continue
         path = root / file
         if (PurePosixPath(name).name != name or not name.endswith('.txt') or '\\' in name
                 or not stat.S_ISREG(path.lstat().st_mode) or path.resolve() != path):
@@ -89,16 +93,18 @@ def collect(files, snapshot=False):
         if not text.endswith('\n'):
             raise ValueError(f'{path.name}: expected a final newline')
         for category, lines in entries(text, path.name):
-            for line in lines:
-                key = (category, line[6:])
-                if key in origins:
-                    raise ValueError(
-                        f'Duplicate changelog line in {category}: {line[6:]} '
-                        f'({origins[key]} and {path.name})'
-                    )
-                origins[key] = path.name
+            # One logical entry is the bullet plus its continuation lines. Two
+            # entries may share a wrapped continuation without being duplicates.
+            key = (category, tuple(lines))
+            if key in origins:
+                label = lines[0][6:] if lines and lines[0].startswith('    - ') else lines[0]
+                raise ValueError(
+                    f'Duplicate changelog line in {category}: {label} '
+                    f'({origins[key]} and {path.name})'
+                )
+            origins[key] = path.name
             grouped.setdefault(category, []).extend(lines)
-    if grouped and snapshot and ('Info', 'Development snapshot.') not in origins:
+    if grouped and snapshot and ('Info', ('    - Development snapshot.',)) not in origins:
         grouped.setdefault('Info', []).insert(0, '    - Development snapshot.')
     categories = [name for name in CATEGORY_ORDER if name in grouped]
     categories.extend(sorted(grouped.keys() - CATEGORY_ORDER))

@@ -212,8 +212,8 @@ class PackageSourceTests(unittest.TestCase):
         fragments.mkdir(parents=True)
         for first, second in (
             ('    - Duplicate bullet.\n', '    - Duplicate bullet.\n'),
-            ('    - First entry.\n      Duplicate detail.\n',
-             '    - Second entry.\n      Duplicate detail.\n'),
+            ('    - Same entry.\n      Shared detail.\n',
+             '    - Same entry.\n      Shared detail.\n'),
         ):
             with self.subTest(first=first, second=second):
                 (fragments / 'first.txt').write_text('  Bugfixes:\n' + first)
@@ -225,6 +225,35 @@ class PackageSourceTests(unittest.TestCase):
                 self.assertIn('first.txt', built.stderr)
                 self.assertIn('second.txt', built.stderr)
                 self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_shared_continuation_and_placeholders_are_not_duplicate_notes(self):
+        fragments = self.root / 'changelog/unreleased'
+        fragments.mkdir(parents=True)
+        shared = '      in the same building.\n'
+        (fragments / 'first.txt').write_text('  Bugfixes:\n    - First entry.\n' + shared)
+        (fragments / 'second.txt').write_text('  Bugfixes:\n    - Second entry.\n' + shared)
+        (fragments / 'README.md').write_text('not a player note\n')
+        (fragments / '.gitkeep').write_text('\n')
+        self.git('add', 'changelog/unreleased')
+        built = self.tool('package.py')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        with zipfile.ZipFile(self.output / 'yi_engines_1.2.10.zip') as package:
+            text = package.read('yi_engines_1.2.10/changelog.txt').decode()
+        self.assertEqual(text.count(shared), 2)
+        self.assertIn('    - First entry.\n', text)
+        self.assertIn('    - Second entry.\n', text)
+        self.assertNotIn('not a player note', text)
+
+    def test_placeholder_files_do_not_make_a_snapshot(self):
+        notes = self.root / 'changelog/unreleased'
+        notes.mkdir(parents=True)
+        (notes / 'README.md').write_text('not a player note\n')
+        (notes / '.gitkeep').write_text('\n')
+        self.git('add', 'changelog/unreleased')
+        built = self.tool('package.py')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        self.assertTrue((self.output / 'yi_engines_1.2.9.zip').exists())
+        self.assertFalse((self.output / 'yi_engines_1.2.10.zip').exists())
 
     def test_tracked_symlink_cannot_ship_runner_file(self):
         outside = self.workspace / 'runner-file'
