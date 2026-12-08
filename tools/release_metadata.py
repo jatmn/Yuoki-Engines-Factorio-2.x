@@ -24,6 +24,7 @@ changelog/unreleased/README.md and .gitkeep are placeholders, not player notes.
 A newer version still prepends a section, matching Yuoki Engines.
 """
 import argparse
+from collections import namedtuple
 from datetime import date, datetime, timezone
 import json
 import os
@@ -38,6 +39,7 @@ from changelog import collect, validate_latest_section, version_parts
 
 ROOT = Path(__file__).resolve().parents[1]
 SEPARATOR = '-' * 99 + '\n'
+_GitRun = namedtuple('_GitRun', ('args', 'returncode', 'stdout', 'stderr'))
 PENDING = SEPARATOR + 'Version: Unreleased\n'
 # Release Please's simple manifest layout. A copied repo can replace these.
 _GIT_REMOTE_TIMEOUT = 30
@@ -721,22 +723,20 @@ def _release_tag_name(root, version):
 
 
 def _git(root, *args, timeout=None):
+    argv = ('git',) + args
+    if shutil.which('git') is None:
+        return _GitRun(argv, 127, '', 'git executable not found')
     try:
-        return subprocess.run(
-            ['git', *args],
+        completed = subprocess.run(
+            argv,
             cwd=root,
             capture_output=True,
             text=True,
             timeout=timeout,
         )
-    except FileNotFoundError:
-        return subprocess.CompletedProcess(
-            args=['git', *args], returncode=127, stdout='', stderr='git executable not found',
-        )
     except subprocess.TimeoutExpired:
-        return subprocess.CompletedProcess(
-            args=['git', *args], returncode=124, stdout='', stderr='git command timed out',
-        )
+        return _GitRun(argv, 124, '', 'git command timed out')
+    return _GitRun(completed.args, completed.returncode, completed.stdout, completed.stderr)
 
 
 def _origin_configured(root):
