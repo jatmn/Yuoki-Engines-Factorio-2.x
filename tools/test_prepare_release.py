@@ -1553,7 +1553,6 @@ class ReleaseDateStamp(unittest.TestCase):
         self.write_release('0.1.1', info_date='2026-11-04')
         (self.root / 'changelog.txt').write_text(
             SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n    - Pending.\n' + self.history)
-        path = os.environ.get('PATH', '')
         with patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):
             with patch('release_metadata.shutil.which', return_value=None):
                 with self.assertRaisesRegex(ValueError, 'git is required'):
