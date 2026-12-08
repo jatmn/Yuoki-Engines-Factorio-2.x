@@ -625,6 +625,13 @@ def _section_slice(text):
     return text[:second.start()], text[second.start():]
 
 
+def _reject_unspaced_date_headers(section):
+    """Stable packaging requires Factorio's spaced `Date: ` header form."""
+    for line in section.splitlines():
+        if _date_line_header(line) and not line.startswith('Date: '):
+            raise ValueError('Stable release date header must use "Date: " spacing')
+
+
 def _strip_blank_pending_date(head):
     """Remove a blank `Date:` header from the newest section."""
     match = re.search(r'(?m)^Date:[^\r\n]*(?:\r?\n)?', head)
@@ -882,11 +889,12 @@ def finalize(root, day=None, source=None, now=None, layout=None):
         # A retry still writes info.json and removes fragments. Reject a newest
         # section that fails the same grammar check as a fresh finalization.
         validate_notes(normalized, info['version'])
+        _reject_unspaced_date_headers(section)
         if _copyable_day(stamped):
             write_info_date(root, stamped, layout)
         else:
             clear_info_date(root, layout)
-            head, older = _section_slice(normalized)
+            head, older = _section_slice(text)
             cleaned = _strip_blank_pending_date(head)
             if cleaned != head:
                 path.write_text(cleaned + older)

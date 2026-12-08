@@ -685,6 +685,14 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertIn('Date: 2026-11-04\n', pending)
         self.assertEqual(older, 'Date: 2020-01-15\n  Info:\n    - First release.\n')
 
+    def test_local_retry_rejects_unspaced_date_header(self):
+        self.write_release('0.1.1')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate:2026-11-04\n  Info:\n'
+                '    - Kept.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        with self.assertRaisesRegex(ValueError, 'Stable release date header must use'):
+            finalize(self.root)
+
     def test_local_retry_keeps_a_legacy_changelog_date(self):
         for legacy in ('03. 02. 2031', '20310203', '2031-02-31'):
             with self.subTest(legacy=legacy):
@@ -1707,8 +1715,10 @@ class ReleaseDateStamp(unittest.TestCase):
             r'        if: inputs\.retry_tag != \'\' \|\| steps\.main_run\.outputs\.superseded != \'true\'',
         )
         propose_step = release_marker + workflow.split(release_marker, 2)[2].split('\n      - name:', 1)[0]
-        self.assertIn("retry_tag != ''", propose_step)
-        self.assertIn('superseded', propose_step)
+        self.assertRegex(
+            propose_step,
+            r"if: inputs\.retry_tag != '' \|\| steps\.main_run\.outputs\.superseded != 'true'",
+        )
 
 
 class FragmentGrammarTests(unittest.TestCase):
