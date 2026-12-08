@@ -18,10 +18,12 @@ For a player-facing change, add a new file at
     - Describe what players will notice.
 ```
 
-Use two spaces before a category and four before each bullet. Leave version
-and date lines to the release workflow. Keep ordinary PRs out of
-`changelog.txt`, other PRs' fragments, and the three release version records
-in `info.json`, `.github/version.txt` and the release manifest.
+Use two spaces before a category and four before each bullet. A wrapped
+continuation line belongs to that bullet. Leave version and date lines to the
+release workflow. `changelog/unreleased/README.md` and `.gitkeep` are
+placeholders, not player notes. Keep ordinary PRs out of `changelog.txt`,
+other PRs' fragments, and the three release version records in `info.json`,
+`.github/version.txt` and the release manifest.
 
 ## Review and publish
 
@@ -29,25 +31,47 @@ in `info.json`, `.github/version.txt` and the release manifest.
    Conventional Commits, and updates all three version records. The first
    automated release was 1.3.1, bootstrapped from the completed 1.3.0 merge
    (`8d777d015e36d93d2757a290c3f3f32a49c11280`, PR #9).
-2. The workflow groups the fragments on `main` by Factorio category, writes a
-   new section to `changelog.txt` on the release PR, and removes the fragments
+2. The workflow groups the fragments on `main` by Factorio category, writes
+   them into `changelog.txt` on the release PR, and removes the fragment files
    there. `tools/changelog.py` assembles those notes, the same way a development
-   package does. `tools/release_metadata.py` then stamps that refresh's calendar
-   day (`YYYY-MM-DD`) into the newest section and the top-level `date` in
-   `info.json`, adding the key when it is missing. That write keeps the file's
-   existing indentation, and uses two spaces when the file has none. The day is today in the
-   configured timezone, `America/Los_Angeles` unless `tools/release-metadata.json`
-   or `--config` sets another. The release workflow does not pass a date.
-   `--date` is an explicit override. A later refresh overwrites that pending
-   day in both files. Older released sections keep the dates and line endings
-   they were published with; they are not backfilled or reformatted. A release
-   without fragments gets a “No player-facing changes” entry. The GitHub
-   release ZIP is built from those committed files. Nothing applies a second
-   date when the release PR merges or when the package is built. A stable
-   package compares the newest section with either line ending and requires
-   `info.json`'s `date` to match a real `YYYY-MM-DD` there. The timezone is
-   used only when that day has to be calculated. Other date text Factorio
-   accepts stays in the changelog and is packaged without an `info.json` date.
+   package does. Two bullets are duplicates only when the whole entry matches,
+   including its continuation lines; two entries may share a wrapped line.
+   `tools/release_metadata.py` then stamps that refresh's calendar day
+   (`YYYY-MM-DD`) into the newest section and the top-level `date` in
+   `info.json`, adding the key when it is missing. When the release version is
+   already that newest committed section, the stamp replaces the date in place
+   and folds fragment lines into the section. A newer version prepends a
+   section. A 99-dash separator counts only at the start of a line, so a bullet
+   that contains the same run of dashes stays one entry. That write keeps the
+   file's existing indentation, and uses two spaces when the file has none.
+   The day is today in the configured timezone, `America/Los_Angeles` unless
+   `tools/release-metadata.json` or `--config` sets another. The release workflow does not pass a date.
+   `--date` is an explicit override and replaces
+   a date already written on the pending section. A later refresh overwrites
+   that pending day in both files. Older released sections keep the dates and
+   line endings they were published with; they are not backfilled or
+   reformatted. A release without fragments gets a “No player-facing changes”
+   entry. Folding a fragment into that section removes the placeholder and
+   keeps every other line. The GitHub release ZIP is built from those committed files. Nothing
+   applies a second date when the release PR merges or when the package is
+   built. A stable package compares the newest section with either line ending
+   and requires `info.json`'s `date` to match a real `YYYY-MM-DD` there. The
+   timezone is used only when that day has to be calculated. Other date text
+   Factorio accepts stays in the changelog and is packaged without an
+   `info.json` date.
+   Release Please is configured with top-level `"always-update": true`, so an
+   open release PR's branch is rebuilt from `main` on every push to `main`,
+   including a same-day `docs:` or `chore:` merge that adds a changelog
+   fragment without changing the generated pull request body. Finalize then
+   runs and deletes those fragments on the release branch. If a run still finds
+   the release branch behind that `main` commit, it leaves the PR as it is.
+   Fragments and the pending date are stamped on the next refresh that moves
+   the release branch onto that main commit. Leave every fragment on `main`
+   until the release PR merges. The finalized release PR consumes every
+   fragment from current `main`, and the merged tree should contain none.
+   Finalize deletes those files on the release branch. Do not remove them from
+   `main` first: the next refresh reads `main` and would rebuild the release
+   without those notes.
 3. Review both changelogs and the successful `CI result` on the finalized
    release PR. If the package check fails just after Release Please updates
    the version records, wait for the finalizing commit and its checks. Keep
@@ -121,14 +145,24 @@ during recovery.
    retain/add `autorelease: tagged`. Release Please normally made this label
    transition when it created the draft, before our build ran. Removing any
    leftover pending label prevents it from recreating the abandoned release.
-3. Open a corrective PR against `main` with the source fix. Restore the
-   `info.json` version, `.github/version.txt`, release manifest,
-   `changelog.txt` and `docs/CHANGELOG.md` to the last **published** release's
-   state. If that tag predates the generated Markdown changelog, restore the
-   initial heading. Recover the consumed `changelog/unreleased/` files from
-   the failed release PR's base so the replacement includes them. Keep later
-   notes already on `main` and reconcile any filename overlap. Review and
-   merge the correction while the failed draft blocks release preparation.
+3. Open a corrective PR against `main` with the source fix. Restore
+   `.github/.release-please-manifest.json` and `docs/CHANGELOG.md` to the last
+   **published** release. If that tag predates the generated Markdown
+   changelog, restore the initial heading. Do not edit published changelog
+   sections. The failed version's own section was never published. Delete that
+   unpublished section in this corrective PR so a higher replacement version
+   does not ship it as history. In the same change, set the `info.json`
+   version, its top-level `date`, and `.github/version.txt` to the newest section that remains.
+   Copy that section's `Date` into `info.json` when the
+   date is `YYYY-MM-DD`. Leaving `info.json` on the failed version while
+   `changelog.txt` starts at the previous section fails the stable-date check
+   on this PR, and `release_metadata.py --notes-from` then rejects `main`.
+   The prepare step prepends a new section; it does not delete a failed
+   section. Put the notes that should ship in `changelog/unreleased/*.txt` on
+   `main`, including fragments recovered from the failed release PR's base.
+   Keep later notes already on `main` and reconcile any filename overlap.
+   The workflow reads fragments from `main`, not from the release PR. Review
+   and merge the correction while the failed draft blocks release preparation.
 4. Recheck that the failed release is still a draft at the recorded SHA, then
    delete only that draft. This workflow does not force-create draft tags, so
    a failed draft normally has no Git tag:

@@ -180,7 +180,23 @@ jobs:
             fi
             sleep 5
           done
-          git merge-base --is-ancestor "$GITHUB_SHA" "$head"
+          # always-update makes Release Please rebuild this branch from main on
+          # every push, including a docs/chore commit whose generated notes do not
+          # change. Exit status 1 means this head is not an ancestor of that
+          # commit: do not fail. The next refresh that moves the release branch
+          # onto this main commit stamps the pending date and folds fragments.
+          # Any other status is a git error, not a stale branch.
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then
+            :
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              echo "::error::Could not compare release head $head with main commit $GITHUB_SHA (git merge-base exited $status)."
+              exit 1
+            fi
+            echo "::notice::Release PR #$number is not based on this main commit. Fragments and the pending date are applied on the next Release Please refresh of that branch."
+            exit 0
+          fi
           # Execute only the same tooling as main. A prior finalization may have
           # removed fragments, but the release branch may never change their contents.
           git diff --name-status --no-renames -z "$GITHUB_SHA" "$head" > "$RUNNER_TEMP/release-diff"
@@ -198,7 +214,9 @@ jobs:
           # Last refresh wins. finalize writes today in the configured timezone
           # (America/Los_Angeles unless tools/release-metadata.json overrides it)
           # into the newest changelog section and info.json. --date can override
-          # that day; this job does not pass one. Older sections stay as recorded.
+          # that day; this job does not pass one. When that version is already the
+          # newest committed section, the date is replaced in place and fragments
+          # are folded into it. Older sections stay as recorded.
           python3 tools/release_metadata.py --notes-from "$source"
           git add -u
           python3 tools/prepare_release.py --tag "v$(cat .github/version.txt)"
