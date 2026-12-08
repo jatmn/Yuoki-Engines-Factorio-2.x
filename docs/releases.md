@@ -65,10 +65,12 @@ other PRs' fragments, and the three release version records in `info.json`,
    runs and deletes those fragments on the release branch. If a run still finds
    the release branch behind that `main` commit, it leaves the PR as it is.
    Fragments and the pending date are stamped on the next refresh that moves
-   the release branch onto that main commit. `main` must not still have
-   unreleased `.txt` fragments when the release PR merges. Finalize deletes
-   those files on the release branch, so that branch does not already contain
-   them.
+   the release branch onto that main commit. Leave every fragment on `main`
+   until the release PR merges. The finalized release PR consumes every
+   fragment from current `main`, and the merged tree should contain none.
+   Finalize deletes those files on the release branch. Do not remove them from
+   `main` first: the next refresh reads `main` and would rebuild the release
+   without those notes.
 3. Review both changelogs and the successful `CI result` on the finalized
    release PR. If the package check fails just after Release Please updates
    the version records, wait for the finalizing commit and its checks. Keep

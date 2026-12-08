@@ -1027,7 +1027,8 @@ class ReleaseDateStamp(unittest.TestCase):
         published = SEPARATOR + 'Version: 0.5.1\nDate: 2026-10-09\n  Info:\n    - Published.\n'
         docs = (Path(__file__).resolve().parents[1] / 'docs/releases.md').read_text()
         self.assertIn('newest section that remains', docs)
-        self.assertIn('does not already contain', docs)
+        self.assertIn('merged tree should contain none', docs)
+        self.assertIn('Leave every fragment on `main`', docs)
         self.history = published
         self.write_release('0.5.2', info_date='2026-12-01')
         (self.root / 'changelog.txt').write_text(published)
