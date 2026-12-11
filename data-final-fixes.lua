@@ -1,7 +1,13 @@
 -- An item preview must collide with the visible Redux inserter but not its internal belt.
 -- Keep the placer prototype available for existing construction ghosts when Redux is removed.
-local miniloader = mods["miniloader-redux"] and data.raw.inserter["hps__ml-miniloader"]
-local group = miniloader and miniloader.fast_replaceable_group
+local registry = mods["miniloader-redux"] and data.raw["mod-data"].miniloader
+if registry then
+  -- Factorio checks the group before the cursor can trigger our cargo transfer.
+  for name in pairs(registry.data) do
+    data.raw.inserter[name].fast_replaceable_group = "loader"
+  end
+end
+
 local masks = require("collision-mask-util")
 for _, tier in ipairs({ "orange", "green" }) do
   local name = "ye_tranport_tube_" .. tier .. "_loader"
@@ -29,10 +35,8 @@ for _, tier in ipairs({ "orange", "green" }) do
     placeable_by = { item = name, count = 1 },
     fast_replaceable_group = loader.fast_replaceable_group,
   }
-  if group and group ~= "" then
-    loader.fast_replaceable_group = group
+  if registry then
     loader.placeable_by = { item = name, count = 1 }
-    placer.fast_replaceable_group = group
     data.raw.item[name].place_result = placer.name
   end
   data:extend({ placer })

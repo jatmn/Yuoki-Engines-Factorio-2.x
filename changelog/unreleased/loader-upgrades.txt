@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Both transport tube loaders now share the loader upgrade group and can replace compatible 1×1 loaders.
