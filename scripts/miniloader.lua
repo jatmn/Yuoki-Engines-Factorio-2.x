@@ -212,7 +212,41 @@ local function redux_direction(swap)
   return swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
 end
 
-local function new_swap(old, belt, target, quality, tick)
+local function sync_settings(swap, belt)
+  swap.direction, swap.mode = belt.direction, belt.loader_type
+  if swap.old ~= belt then
+    return
+  end
+  swap.filters = {}
+  for i = 1, belt.filter_slot_count do
+    swap.filters[i] = belt.get_filter(i)
+  end
+  swap.filter_mode = belt.loader_filter_mode
+  if belt.prototype.loader_adjustable_belt_stack_size then
+    swap.stack_size = belt.loader_belt_stack_size_override
+  end
+
+  local ghost = swap.ghost
+  if not (ghost and ghost.valid) then
+    return
+  end
+  -- Redux reads orientation from tags but filters from the built inserter.
+  local tags = ghost.tags or {}
+  tags.no_snapping = "true"
+  tags.ml_config = { direction = redux_direction(swap), loader_type = swap.mode }
+  ghost.tags = tags
+  if ghost.filter_slot_count > 0 then
+    for i = 1, ghost.filter_slot_count do
+      ghost.set_filter(i, swap.filters[i])
+    end
+    ghost.use_filters = swap.filter_mode ~= "none"
+    if ghost.use_filters then
+      ghost.inserter_filter_mode = swap.filter_mode
+    end
+  end
+end
+
+local function new_swap(old, belt, target, quality, tick, planner_ghost)
   local swap = {
     old = old,
     belt = belt,
@@ -222,19 +256,9 @@ local function new_swap(old, belt, target, quality, tick)
     target = target,
     quality = quality,
     tick = tick,
-    direction = belt.direction,
-    mode = belt.loader_type,
+    ghost = planner_ghost,
   }
-  if old == belt then
-    swap.filters = {}
-    for i = 1, belt.filter_slot_count do
-      swap.filters[i] = belt.get_filter(i)
-    end
-    swap.filter_mode = belt.loader_filter_mode
-    if belt.prototype.loader_adjustable_belt_stack_size then
-      swap.stack_size = belt.loader_belt_stack_size_override
-    end
-  end
+  sync_settings(swap, belt)
   return swap
 end
 
@@ -493,7 +517,8 @@ function M.register(loaders, snap)
         if belt then
           if swap.awaiting_mining then
             swap.awaiting_mining = nil
-            swap.direction, swap.mode = belt.direction, belt.loader_type
+            -- Settings may have changed while the construction order was waiting.
+            sync_settings(swap, belt)
           end
           swap.cargo = take_cargo(belt, hands)
         end
@@ -820,25 +845,8 @@ function M.register(loaders, snap)
         return
       end
       -- Watch the ghost immediately, but collect cargo only when mining starts.
-      swap = new_swap(entity, belt, ghost.ghost_name, ghost.quality.name, event.tick)
-      if swap.filters then
-        -- Build Redux in the original mode so its hands and belt agree from the start.
-        ghost.tags = {
-          no_snapping = "true",
-          ml_config = { direction = redux_direction(swap), loader_type = swap.mode },
-        }
-        -- Redux reads filters from the built inserter even when it has configuration tags.
-        if ghost.filter_slot_count > 0 then
-          for i, filter in pairs(swap.filters) do
-            ghost.set_filter(i, filter)
-          end
-          if swap.filter_mode ~= "none" then
-            ghost.use_filters = true
-            ghost.inserter_filter_mode = swap.filter_mode
-          end
-        end
-      end
-      swap.ghost, swap.awaiting_mining = ghost, true
+      swap = new_swap(entity, belt, ghost.ghost_name, ghost.quality.name, event.tick, ghost)
+      swap.awaiting_mining = true
       remember(key, swap)
       return
     end

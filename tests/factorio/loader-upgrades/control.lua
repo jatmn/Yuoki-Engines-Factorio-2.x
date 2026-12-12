@@ -167,14 +167,31 @@ local function check_robots(player, tick)
         loader.set_filter(1, { name = "iron-plate" })
         loader.loader_filter_mode = "whitelist"
         plan_replacement(player, loader, name)
+        -- Change the source after ordering, while robots are still on their way.
+        if col == 1 then
+          loader.loader_type = "input"
+          loader.set_filter(1, nil)
+          loader.set_filter(2, { name = "copper-plate" })
+        elseif col == 2 then
+          loader.set_filter(1, nil)
+          loader.loader_filter_mode = "none"
+        end
       else
         local main = assert(surface.find_entity(name, pos), target .. " to " .. name)
-        assert(
-          main.use_filters and main.inserter_filter_mode == "whitelist" and main.get_filter(1).name == "iron-plate"
-        )
         local belt = assert(surface.find_entity(name .. "-l", pos))
-        assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
-        assert(belt.get_transport_line(2).get_item_count("stone") == 1)
+        if col == 1 then
+          assert(belt.loader_type == "input" and belt.direction == defines.direction.south)
+          assert(main.use_filters and not main.get_filter(1) and main.get_filter(2).name == "copper-plate")
+        elseif col == 2 then
+          assert(not main.use_filters and not main.get_filter(1))
+        else
+          assert(
+            main.use_filters and main.inserter_filter_mode == "whitelist" and main.get_filter(1).name == "iron-plate"
+          )
+        end
+        -- Reversing the source belt swaps its lanes.
+        assert(belt.get_transport_line(col == 1 and 2 or 1).get_item_count("iron-plate") == 1)
+        assert(belt.get_transport_line(col == 1 and 1 or 2).get_item_count("stone") == 1)
       end
     end
     if tick == 500 then
