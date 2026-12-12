@@ -1,0 +1,195 @@
+-- luacheck: globals script game prototypes
+local orange = "ye_tranport_tube_orange_loader"
+local green = "ye_tranport_tube_green_loader"
+
+local function order(player, source, target)
+  player.cursor_stack.set_stack({ name = "upgrade-planner" })
+  local planner = player.cursor_stack
+  planner.set_mapper(1, "from", { type = "entity", name = source.name })
+  planner.set_mapper(1, "to", { type = "entity", name = target })
+  local pos = source.position
+  source.surface.upgrade_area({
+    area = { { pos.x - 0.5, pos.y - 0.5 }, { pos.x + 0.5, pos.y + 0.5 } },
+    force = player.force,
+    player = player,
+    item = planner,
+  })
+end
+
+local function check_order(player, source, target)
+  order(player, source, target)
+  assert(source.get_upgrade_target() == prototypes.entity[target], source.name .. " to " .. target)
+  source.cancel_upgrade(player.force)
+end
+
+local function replace(player, source, target)
+  local pos = source.position
+  player.cursor_stack.set_stack({ name = target, count = 2 })
+  assert(player.can_build_from_cursor({ position = pos }), "Cannot replace " .. source.name .. " with " .. target)
+  player.build_from_cursor({ position = pos })
+  assert(not source.valid and player.cursor_stack.count == 1)
+  return assert(player.surface.find_entity(target, pos))
+end
+
+local function check_loaders(player)
+  player.force.research_all_technologies()
+  local vanilla = { "loader", "fast-loader", "express-loader" }
+  if script.active_mods["space-age"] then
+    vanilla[#vanilla + 1] = "turbo-loader"
+  end
+  for _, name in ipairs(vanilla) do
+    assert(prototypes.entity[name].fast_replaceable_group == "loader", name)
+  end
+  assert(prototypes.entity[orange].next_upgrade == prototypes.entity[green])
+  assert(not prototypes.entity[green].next_upgrade)
+  for _, name in ipairs({ orange, green }) do
+    assert(prototypes.entity[name].fast_replaceable_group == "loader", name)
+    assert(prototypes.entity[name .. "-placement"].fast_replaceable_group == "loader")
+    local pos = assert(player.surface.find_non_colliding_position(name, { 4.5, 0.5 }, 3, 0.5, true))
+    local loader = assert(player.surface.create_entity({ name = name, position = pos, force = player.force }))
+    local function round_trip(other)
+      check_order(player, loader, other)
+      loader = replace(player, loader, other)
+      check_order(player, loader, name)
+      loader = replace(player, loader, name)
+    end
+    if name == orange then
+      round_trip(green)
+    end
+    -- Stock 1×2 loaders are hidden. Only visible, compact versions can pair with these loaders.
+    for _, tier in ipairs(vanilla) do
+      local prototype = prototypes.entity[tier]
+      if not prototype.hidden and prototype.type == "loader-1x1" then
+        round_trip(tier)
+      end
+    end
+    if script.active_mods["miniloader-redux"] then
+      local redux = "hps__ml-fast-miniloader"
+      loader.get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
+      local main = replace(player, loader, redux)
+      local belt = assert(player.surface.find_entity(redux .. "-l", pos))
+      assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
+      loader = replace(player, main, name)
+      assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
+    end
+    loader.destroy()
+  end
+end
+
+local compare = require("util").table.compare
+
+local function plan_replacement(player, main, target)
+  local match
+  for name, candidate in
+    pairs(prototypes.get_entity_filtered({ { filter = "type", type = "simple-entity-with-owner" } }))
+  do
+    if
+      name:find(target .. "-upgrade", 1, true) == 1
+      and not candidate.hidden
+      and compare(main.prototype.collision_box, candidate.collision_box)
+      and compare(main.prototype.collision_mask, candidate.collision_mask)
+    then
+      assert(not match, "Duplicate planner choice for " .. main.name)
+      match = name
+    end
+  end
+  order(player, main, assert(match, main.name .. " to " .. target))
+  assert(main.to_be_deconstructed(), main.name .. " to " .. target)
+end
+
+local function check_cancellation(player, tick)
+  local surface, pos = player.surface, { x = 3.5, y = 0.5 }
+  local name = "hps__ml-fast-miniloader"
+  if tick == 3 then
+    local main =
+      assert(surface.create_entity({ name = name, position = pos, force = player.force, raise_built = true }))
+    plan_replacement(player, main, orange)
+    surface.find_entity(name .. "-l", pos).get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
+    surface.find_entity("entity-ghost", pos).order_deconstruction(player.force, player)
+  elseif tick == 500 then
+    local main = assert(surface.find_entity(name, pos), "Canceled upgrade mined the miniloader")
+    assert(not main.to_be_deconstructed() and not surface.find_entity("entity-ghost", pos))
+    local belt = assert(surface.find_entity(name .. "-l", pos))
+    assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
+    if script.active_mods["loader-variants"] then
+      local hand = assert(surface.find_entity(name .. "-i", pos))
+      hand.held_stack.set_stack({ name = "stone" })
+      player.cursor_stack.set_stack({ name = "test-other-loader", count = 2 })
+      assert(player.can_build_from_cursor({ position = pos }))
+      player.build_from_cursor({ position = pos })
+      assert(main.valid and player.cursor_stack.count == 2 and hand.held_stack.name == "stone")
+      assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
+    end
+  elseif tick == 1200 then
+    assert(surface.find_entity(name, pos).minable)
+  end
+end
+
+local function check_robots(player, tick)
+  local surface = player.surface
+  local function build(name, pos)
+    return assert(surface.create_entity({ name = name, position = pos, force = player.force, raise_built = true }))
+  end
+  local chest = { 0.5, 1.5 }
+  if tick == 3 then
+    local power = build("electric-energy-interface", { -5.5, -4.5 })
+    power.power_production = 1e9
+    power.electric_buffer_size = 1e9
+    power.energy = 1e9
+    build("substation", { -2, -2 })
+    local port = build("roboport", { 3, -5 })
+    port.energy = port.electric_buffer_size
+    port.get_inventory(defines.inventory.roboport_robot).insert({ name = "construction-robot", count = 10 })
+    build("storage-chest", chest)
+  end
+  local tiers = { "", "fast-", "express-" }
+  if script.active_mods["space-age"] then
+    tiers[#tiers + 1] = "turbo-"
+  end
+  for row, target in ipairs({ orange, green }) do
+    for col, prefix in ipairs(tiers) do
+      local pos = { x = col * 3 - 7.5, y = row * 3 + 0.5 }
+      local name = "hps__ml-" .. prefix .. "miniloader"
+      if tick == 3 then
+        local main = build(name, pos)
+        local belt = assert(surface.find_entity(name .. "-l", pos))
+        plan_replacement(player, main, target)
+        -- Cargo arriving after the planner order must survive the wait for construction supplies.
+        belt.get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
+        main.held_stack.set_stack({ name = "stone" })
+      elseif tick == 500 then
+        assert(not surface.find_entity(name, pos) and surface.find_entity("entity-ghost", pos))
+      else
+        local loader = assert(surface.find_entity(target, pos), name .. " to " .. target)
+        -- The native loader and Redux inserter have different collision masks.
+        -- A reverse planner attempt must leave the loaded entity in place.
+        order(player, loader, name)
+        assert(not loader.get_upgrade_target() and not loader.to_be_deconstructed(), target .. " to " .. name)
+        assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
+        assert(loader.get_transport_line(2).get_item_count("stone") == 1)
+      end
+    end
+    if tick == 500 then
+      surface.find_entity("storage-chest", chest).insert({ name = target, count = #tiers })
+    end
+  end
+end
+
+script.on_event(defines.events.on_tick, function(event)
+  if event.tick ~= 3 and event.tick ~= 500 and event.tick ~= 1200 then
+    return
+  end
+  local player = assert(game.get_player(1))
+  if event.tick == 3 then
+    check_loaders(player)
+  end
+  if script.active_mods["miniloader-redux"] then
+    check_robots(player, event.tick)
+    check_cancellation(player, event.tick)
+    if event.tick < 1200 then
+      return
+    end
+  end
+  log("LOADER_UPGRADES: passed")
+  script.finish_test(true)
+end)

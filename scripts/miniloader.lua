@@ -137,6 +137,11 @@ local function forget(key)
 end
 
 local function recover(key, swap)
+  -- Another cursor action can also discover a canceled ghost before its
+  -- destruction event arrives. Cancel only the removal we ordered.
+  if swap.awaiting_mining and not swap.ghost.valid and swap.old.valid and swap.old.to_be_deconstructed() then
+    swap.old.cancel_deconstruction(swap.force)
+  end
   if swap.locked and swap.old.valid then
     swap.old.minable_flag = true
   end
@@ -289,6 +294,13 @@ function M.register(loaders, snap)
   local placers = {}
   for name in pairs(loaders) do
     placers[name .. "-placement"] = name
+    local target = name .. "-upgrade"
+    local index = 1
+    while prototypes.entity[target] do
+      placers[target] = name
+      index = index + 1
+      target = name .. "-upgrade-" .. index
+    end
   end
 
   -- A pending demolition can keep the native ghost from fitting over Redux's
@@ -401,9 +413,10 @@ function M.register(loaders, snap)
     local cursor = p.cursor_stack
     local item = cursor and cursor.valid_for_read and cursor.prototype or p.cursor_ghost and p.cursor_ghost.name
     local result = item and item.place_result
-    if not result or not (placers[result.name] or registry[result.name]) then
+    if not result or result.fast_replaceable_group ~= "loader" then
       return
     end
+    local unsupported = not placers[result.name] and not registry[result.name]
     local surface = p.surface
     local pos = { x = math.floor(event.position.x) + 0.5, y = math.floor(event.position.y) + 0.5 }
     local key = position_key(surface, pos)
@@ -423,7 +436,7 @@ function M.register(loaders, snap)
     for _, e in
       ipairs(surface.find_entities_filtered({ position = pos, force = p.force, type = { "loader-1x1", "inserter" } }))
     do
-      if loaders[e.name] or (placers[result.name] and registry[e.name]) then
+      if (not unsupported and loaders[e.name]) or (not registry[result.name] and registry[e.name]) then
         old = e
         break
       end
@@ -440,8 +453,10 @@ function M.register(loaders, snap)
     end
     local quality = cursor and cursor.valid_for_read and cursor.quality or p.cursor_ghost.quality
     local swap = new_swap(old, belt, result.name, quality.name, event.tick)
-    local protected = #hands > 0 and controlled(belt, hands)
-    if protected or (placers[result.name] == old.name and old.quality == quality) then
+    -- An unrelated cursor helper can collide with the visible inserter alone.
+    -- Block its fast replacement before Redux destroys the loaded hidden parts.
+    local protected = not unsupported and #hands > 0 and controlled(belt, hands)
+    if unsupported or protected or (placers[result.name] == old.name and old.quality == quality) then
       if protected then
         p.create_local_flying_text({ position = pos, text = { "yi-engines-message.miniloader-controlled" } })
       end
@@ -468,13 +483,20 @@ function M.register(loaders, snap)
     local old = event.entity
     local key = position_key(old.surface, old.position)
     local swap = storage.loader_swaps and storage.loader_swaps[key]
-    if event.player_index then
-      if swap and swap.old == old and not swap.cargo and not swap.locked then
+    if swap and swap.old == old and (event.player_index or swap.awaiting_mining) then
+      if not swap.cargo and not swap.locked then
         local belt, hands = assembly(old)
         if belt then
+          if swap.awaiting_mining then
+            swap.awaiting_mining = nil
+            swap.direction, swap.mode = belt.direction, belt.loader_type
+          end
           swap.cargo = take_cargo(belt, hands)
         end
       end
+      return
+    end
+    if event.player_index then
       return
     end
     -- A construction robot can mine an ordered upgrade much later than the
@@ -753,11 +775,47 @@ function M.register(loaders, snap)
   end
   script.on_event(defines.events.on_marked_for_upgrade, function(event)
     local entity = event.entity
-    if not (entity and entity.valid and storage.loader_swaps) then
+    if not (entity and entity.valid and event.target) then
       return
     end
-    local swap = storage.loader_swaps[position_key(entity.surface, entity.position)]
-    if swap and swap.lab and swap.old == entity and event.target and event.target.name == swap.target then
+    local target = event.target.name
+    local native = placers[target]
+    local key = position_key(entity.surface, entity.position)
+    local swap = storage.loader_swaps and storage.loader_swaps[key]
+    if registry[entity.name] and native and target ~= native .. "-placement" then
+      -- An in-place robot upgrade skips pre-mining. Queue ordinary construction
+      -- so pre_mined can collect both lanes and hands before Redux removes them.
+      local force, player = entity.force, event.player_index
+      if not entity.cancel_upgrade(force, player) or swap then
+        return
+      end
+      local belt, hands = assembly(entity)
+      -- The planner records its own undo item after this event. Start a new
+      -- item here so the removal and ghost never join an unrelated build.
+      if not belt or controlled(belt, hands) or not entity.order_deconstruction(force, player, 0) then
+        return
+      end
+      local ghost = entity.surface.create_entity({
+        name = "entity-ghost",
+        inner_name = native .. "-placement",
+        position = entity.position,
+        direction = entity.direction,
+        quality = event.quality,
+        force = force,
+        player = player,
+        undo_index = player and 1,
+      })
+      if not ghost then
+        entity.cancel_deconstruction(force, player)
+        return
+      end
+      -- Watch the ghost immediately, but collect cargo only when mining starts.
+      swap = new_swap(entity, belt, ghost.ghost_name, ghost.quality.name, event.tick)
+      swap.ghost, swap.awaiting_mining = ghost, true
+      remember(key, swap)
+      return
+    end
+    if swap and swap.lab and swap.old == entity and target == swap.target then
       entity.apply_upgrade()
     end
   end)

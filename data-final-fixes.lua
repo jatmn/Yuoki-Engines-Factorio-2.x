@@ -1,8 +1,27 @@
--- An item preview must collide with the visible Redux inserter but not its internal belt.
--- Keep the placer prototype available for existing construction ghosts when Redux is removed.
-local miniloader = mods["miniloader-redux"] and data.raw.inserter["hps__ml-miniloader"]
-local group = miniloader and miniloader.fast_replaceable_group
 local masks = require("collision-mask-util")
+local compare = require("util").table.compare
+local registry = mods["miniloader-redux"] and data.raw["mod-data"].miniloader
+local profiles = {}
+-- Each distinct Redux box and mask needs its own planner target. Linked
+-- tiers share a profile, but independent upgrade chains can differ.
+local function register_miniloader(inserter)
+  inserter.fast_replaceable_group = "loader"
+  local geometry = { box = inserter.collision_box, mask = masks.get_mask(inserter) }
+  for _, profile in ipairs(profiles) do
+    if compare(profile, geometry) then
+      return
+    end
+  end
+  profiles[#profiles + 1] = geometry
+end
+if registry then
+  for name in pairs(registry.data) do
+    register_miniloader(data.raw.inserter[name])
+  end
+end
+
+-- Keep the cursor placer available for existing ghosts even after Redux is removed.
+-- Its preview must collide with the visible inserter but not its internal belt.
 for _, tier in ipairs({ "orange", "green" }) do
   local name = "ye_tranport_tube_" .. tier .. "_loader"
   local loader = data.raw["loader-1x1"][name]
@@ -29,11 +48,20 @@ for _, tier in ipairs({ "orange", "green" }) do
     placeable_by = { item = name, count = 1 },
     fast_replaceable_group = loader.fast_replaceable_group,
   }
-  if group and group ~= "" then
-    loader.fast_replaceable_group = group
+  if #profiles > 0 then
     loader.placeable_by = { item = name, count = 1 }
-    placer.fast_replaceable_group = group
     data.raw.item[name].place_result = placer.name
+
+    -- Retain the original target name for existing planner mappings.
+    for index, profile in ipairs(profiles) do
+      local upgrade = table.deepcopy(placer)
+      upgrade.name = name .. "-upgrade" .. (index == 1 and "" or "-" .. index)
+      upgrade.hidden = false
+      upgrade.collision_box = profile.box
+      upgrade.collision_mask = profile.mask
+      upgrade.minable = nil
+      data:extend({ upgrade })
+    end
   end
   data:extend({ placer })
 end

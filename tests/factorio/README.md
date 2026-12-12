@@ -93,6 +93,46 @@ quality, and exact rare item counts. The negative control must fail on the
 baseline package. These are actual 2.1.24 saves seeded with historical names,
 not native saves produced by an older Factorio executable.
 
+## Transport tube loader upgrades
+
+Copy `loader-upgrades/control.lua` to `WRITE_DATA/scenarios/loader-upgrades/control.lua`.
+Run on base and Space Age, each with and without Miniloader (Redux).
+Repeat the Redux cases with Squeak Through 2 enabled at its default settings.
+It shrinks the Redux inserters’ collision boxes. A mismatched target disappears
+from **Select upgrade** and the first robot order fails at tick 3.
+
+```sh
+"$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" \
+  --test-scenario loader-upgrades --test-ticks 1201
+```
+
+For the compatibility regression, copy the `loader-variants` folder to the
+test mod directory and enable it alongside Redux. This test-only mod gives
+Fast its own collision box and adds a cursor item that could otherwise
+replace the visible inserter and destroy its loaded parts. The scenario
+checks that the item stays in the cursor and the assembly keeps its cargo.
+
+Expect `LOADER_UPGRADES: passed`. The scenario checks the loader groups,
+the orange-to-green default, planner orders in both directions between
+Yuoki tiers and cursor swaps.
+With Redux it also checks cursor cargo in both directions and orders
+each visible miniloader tier to upgrade to each transport tube loader.
+Canceling a separate ghost before mining must leave the loaded miniloader
+in place with no removal order. For the remaining orders, robots
+remove the old loaders before replacements arrive at tick 500. At tick 1200
+the scenario tries the reverse planner order on each finished loader. Factorio
+must reject it and leave both the belt and inserter cargo on the loader.
+Use the build cursor for Yuoki-to-Redux replacements.
+
+For a graphical check, open an upgrade planner with Redux enabled. Select each
+available miniloader tier in **From** and open **To**. Both the orange and green
+transport tube loaders should appear. Start a new row and select each Yuoki
+loader in **From**. The other Yuoki tier should be available in **To**.
+
+Factorio 2.1's stock loaders are hidden 1×2 entities. The scenario checks their groups and
+exercises direct swaps and planner orders if a mod supplies visible 1×1
+versions with matching collision masks.
+
 ## Miniloader fast replacement
 
 Enable Miniloader (Redux) and Blueprint Sandboxes alongside Yuoki and Engines.
