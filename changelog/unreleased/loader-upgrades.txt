@@ -1,2 +1,0 @@
-  Bugfixes:
-    - The upgrade planner can now replace Miniloader (Redux) tiers with either transport tube loader and keep their cargo. Robots may remove the old loader before the replacement is available.
