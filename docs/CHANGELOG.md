@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.4](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.3...v1.3.4) (2026-12-12)
+
+
+### Bug Fixes
+
+* **loader:** preserve cargo when upgrading Redux miniloaders to Yuoki ([#35](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/35)) ([80cea01](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/80cea01117310dee528aa1bb4ed2d5600ac20233))
+
+
+### CI
+
+* **release:** adopt shared release metadata (Pacific last-refresh date) ([#29](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/29)) ([626f32f](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/626f32f9a8e70d0537f379879b90be9567830bce))
+* **release:** sync hardened release metadata from PFW ([#31](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/31)) ([13dce4b](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/13dce4b7113419cdc6483bffe690be779d7a2933))
+* **release:** sync stable-date checks and note-copy guards ([#32](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/32)) ([a0e16fb](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/a0e16fbb7dc95b5a9cc7a7cf9093afa25bd26b38))
+* **release:** triage declined release-metadata backlog ([#33](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/33)) ([a3d1caa](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/a3d1caadc688760950ee1c737802b14a835844ad))
+
 ## [1.3.3](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.2...v1.3.3) (2026-12-06)
 
 
