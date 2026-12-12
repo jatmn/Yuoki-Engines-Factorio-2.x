@@ -103,14 +103,22 @@ Run on base and Space Age, each with and without Miniloader (Redux).
   --test-scenario loader-upgrades --test-ticks 1201
 ```
 
-Expect `LOADER_UPGRADES: passed`. The scenario checks the loader groups, the
-orange-to-green default, explicit planner orders in both directions and cursor
-swaps. With Redux it also checks cursor cargo in both directions and orders
+Expect `LOADER_UPGRADES: passed`. The scenario checks force visibility before
+setting any planner filters. A scripted mapper can name entities missing from
+the picker. With Redux the test also switches forces and checks visibility again.
+It checks the loader groups, the orange-to-green default, explicit planner
+orders in both directions between Yuoki tiers and cursor swaps.
+With Redux it also checks cursor cargo in both directions and orders
 each visible miniloader tier to upgrade to each transport tube loader. Robots
 remove the old loaders before replacements arrive at tick 500. At tick 1200
 the scenario tries the reverse planner order on each finished loader. Factorio
 must reject it and leave both the belt and inserter cargo on the loader.
 Use the build cursor for Yuoki-to-Redux replacements.
+
+For a graphical check, open an upgrade planner with Redux enabled. Select each
+available miniloader tier in **From** and open **To**. Both the orange and green
+transport tube loaders should appear. Start a new row and select each Yuoki
+loader in **From**. The other Yuoki tier should be available in **To**.
 
 Factorio 2.1's stock loaders are hidden 1×2 entities. The scenario checks their groups and
 exercises direct swaps and planner orders if a mod supplies visible 1×1
