@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.3.5
+Date: 2026-12-11
+  Bugfixes:
+    - The upgrade planner can now replace either transport tube loader with a Miniloader (Redux) tier while keeping items in transit.
+---------------------------------------------------------------------------------------------------
 Version: 1.3.4
 Date: 2026-12-11
   Bugfixes:
