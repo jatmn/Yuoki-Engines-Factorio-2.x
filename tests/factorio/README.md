@@ -100,13 +100,17 @@ Run on base and Space Age, each with and without Miniloader (Redux).
 
 ```sh
 "$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" \
-  --test-scenario loader-upgrades --test-ticks 120
+  --test-scenario loader-upgrades --test-ticks 1201
 ```
 
 Expect `LOADER_UPGRADES: passed`. The scenario checks the loader groups, the
 orange-to-green default, explicit planner orders in both directions and cursor
-swaps. With Redux it also checks cargo in both directions. Factorio 2.1's
-stock loaders are hidden 1×2 entities. The scenario checks their groups and
+swaps. With Redux it also checks cursor cargo in both directions and orders
+each visible miniloader tier to upgrade to each transport tube loader. Robots
+remove the old loaders before replacements arrive at tick 500. At tick 1200
+both the belt and inserter cargo must be on the finished loaders.
+
+Factorio 2.1's stock loaders are hidden 1×2 entities. The scenario checks their groups and
 exercises direct swaps and planner orders if a mod supplies visible 1×1
 versions with matching collision masks.
 

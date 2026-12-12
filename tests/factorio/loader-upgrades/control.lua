@@ -2,7 +2,7 @@
 local orange = "ye_tranport_tube_orange_loader"
 local green = "ye_tranport_tube_green_loader"
 
-local function check_order(player, source, target)
+local function order(player, source, target)
   player.cursor_stack.set_stack({ name = "upgrade-planner" })
   local planner = player.cursor_stack
   planner.set_mapper(1, "from", { type = "entity", name = source.name })
@@ -14,6 +14,10 @@ local function check_order(player, source, target)
     player = player,
     item = planner,
   })
+end
+
+local function check_order(player, source, target)
+  order(player, source, target)
   assert(source.get_upgrade_target() == prototypes.entity[target], source.name .. " to " .. target)
   source.cancel_upgrade(player.force)
 end
@@ -27,11 +31,7 @@ local function replace(player, source, target)
   return assert(player.surface.find_entity(target, pos))
 end
 
-script.on_event(defines.events.on_tick, function(event)
-  if event.tick ~= 3 then
-    return
-  end
-  local player = assert(game.get_player(1))
+local function check_loaders(player)
   player.force.research_all_technologies()
   local vanilla = { "loader", "fast-loader", "express-loader" }
   if script.active_mods["space-age"] then
@@ -73,6 +73,70 @@ script.on_event(defines.events.on_tick, function(event)
       assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
     end
     loader.destroy()
+  end
+end
+
+local function check_robots(player, tick)
+  local surface = player.surface
+  local function build(name, pos)
+    return assert(surface.create_entity({ name = name, position = pos, force = player.force, raise_built = true }))
+  end
+  local chest = { 0.5, 1.5 }
+  if tick == 3 then
+    local power = build("electric-energy-interface", { -5.5, -4.5 })
+    power.power_production = 1e9
+    power.electric_buffer_size = 1e9
+    power.energy = 1e9
+    build("substation", { -2, -2 })
+    local port = build("roboport", { 3, -5 })
+    port.energy = port.electric_buffer_size
+    port.get_inventory(defines.inventory.roboport_robot).insert({ name = "construction-robot", count = 10 })
+    build("storage-chest", chest)
+  end
+  local tiers = { "", "fast-", "express-" }
+  if script.active_mods["space-age"] then
+    tiers[#tiers + 1] = "turbo-"
+  end
+  for row, target in ipairs({ orange, green }) do
+    assert(not prototypes.entity[target .. "-upgrade"].hidden)
+    for col, prefix in ipairs(tiers) do
+      local pos = { x = col * 3 - 7.5, y = row * 3 + 0.5 }
+      local name = "hps__ml-" .. prefix .. "miniloader"
+      if tick == 3 then
+        local main = build(name, pos)
+        local belt = assert(surface.find_entity(name .. "-l", pos))
+        order(player, main, target .. "-upgrade")
+        assert(main.to_be_deconstructed(), name .. " to " .. target)
+        -- Cargo arriving after the planner order must survive the wait for construction supplies.
+        belt.get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
+        main.held_stack.set_stack({ name = "stone" })
+      elseif tick == 500 then
+        assert(not surface.find_entity(name, pos) and surface.find_entity("entity-ghost", pos))
+      else
+        local loader = assert(surface.find_entity(target, pos), name .. " to " .. target)
+        assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
+        assert(loader.get_transport_line(2).get_item_count("stone") == 1)
+      end
+    end
+    if tick == 500 then
+      surface.find_entity("storage-chest", chest).insert({ name = target, count = #tiers })
+    end
+  end
+end
+
+script.on_event(defines.events.on_tick, function(event)
+  if event.tick ~= 3 and event.tick ~= 500 and event.tick ~= 1200 then
+    return
+  end
+  local player = assert(game.get_player(1))
+  if event.tick == 3 then
+    check_loaders(player)
+  end
+  if script.active_mods["miniloader-redux"] then
+    check_robots(player, event.tick)
+    if event.tick < 1200 then
+      return
+    end
   end
   log("LOADER_UPGRADES: passed")
   script.finish_test(true)

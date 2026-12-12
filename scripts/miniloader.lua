@@ -289,6 +289,9 @@ function M.register(loaders, snap)
   local placers = {}
   for name in pairs(loaders) do
     placers[name .. "-placement"] = name
+    if next(registry) then
+      placers[name .. "-upgrade"] = name
+    end
   end
 
   -- A pending demolition can keep the native ghost from fitting over Redux's
@@ -753,11 +756,41 @@ function M.register(loaders, snap)
   end
   script.on_event(defines.events.on_marked_for_upgrade, function(event)
     local entity = event.entity
-    if not (entity and entity.valid and storage.loader_swaps) then
+    if not (entity and entity.valid and event.target) then
       return
     end
-    local swap = storage.loader_swaps[position_key(entity.surface, entity.position)]
-    if swap and swap.lab and swap.old == entity and event.target and event.target.name == swap.target then
+    local target = event.target.name
+    local native = placers[target]
+    if registry[entity.name] and native and target == native .. "-upgrade" then
+      -- An in-place robot upgrade skips pre-mining. Queue ordinary construction
+      -- so pre_mined can collect both lanes and hands before Redux removes them.
+      local force, player = entity.force, event.player_index
+      if not entity.cancel_upgrade(force, player) then
+        return
+      end
+      local belt, hands = assembly(entity)
+      -- The planner records its own undo item after this event. Start a new
+      -- item here so the removal and ghost never join an unrelated build.
+      if not belt or controlled(belt, hands) or not entity.order_deconstruction(force, player, 0) then
+        return
+      end
+      local ghost = entity.surface.create_entity({
+        name = "entity-ghost",
+        inner_name = native .. "-placement",
+        position = entity.position,
+        direction = entity.direction,
+        quality = event.quality,
+        force = force,
+        player = player,
+        undo_index = player and 1,
+      })
+      if not ghost then
+        entity.cancel_deconstruction(force, player)
+      end
+      return
+    end
+    local swap = storage.loader_swaps and storage.loader_swaps[position_key(entity.surface, entity.position)]
+    if swap and swap.lab and swap.old == entity and target == swap.target then
       entity.apply_upgrade()
     end
   end)
