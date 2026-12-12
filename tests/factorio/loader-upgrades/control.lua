@@ -84,7 +84,8 @@ local function plan_replacement(player, main, target)
     pairs(prototypes.get_entity_filtered({ { filter = "type", type = "simple-entity-with-owner" } }))
   do
     if
-      name:find(target .. "-upgrade", 1, true) == 1
+      candidate.items_to_place_this
+      and candidate.items_to_place_this[1].name == target
       and not candidate.hidden
       and compare(main.prototype.collision_box, candidate.collision_box)
       and compare(main.prototype.collision_mask, candidate.collision_mask)
@@ -159,14 +160,38 @@ local function check_robots(player, tick)
         main.held_stack.set_stack({ name = "stone" })
       elseif tick == 500 then
         assert(not surface.find_entity(name, pos) and surface.find_entity("entity-ghost", pos))
-      else
+      elseif tick == 1200 then
         local loader = assert(surface.find_entity(target, pos), name .. " to " .. target)
-        -- The native loader and Redux inserter have different collision masks.
-        -- A reverse planner attempt must leave the loaded entity in place.
-        order(player, loader, name)
-        assert(not loader.get_upgrade_target() and not loader.to_be_deconstructed(), target .. " to " .. name)
         assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
         assert(loader.get_transport_line(2).get_item_count("stone") == 1)
+        loader.set_filter(1, { name = "iron-plate" })
+        loader.loader_filter_mode = "whitelist"
+        plan_replacement(player, loader, name)
+        -- Change the source after ordering, while robots are still on their way.
+        if col == 1 then
+          loader.loader_type = "input"
+          loader.set_filter(1, nil)
+          loader.set_filter(2, { name = "copper-plate" })
+        elseif col == 2 then
+          loader.set_filter(1, nil)
+          loader.loader_filter_mode = "none"
+        end
+      else
+        local main = assert(surface.find_entity(name, pos), target .. " to " .. name)
+        local belt = assert(surface.find_entity(name .. "-l", pos))
+        if col == 1 then
+          assert(belt.loader_type == "input" and belt.direction == defines.direction.south)
+          assert(main.use_filters and not main.get_filter(1) and main.get_filter(2).name == "copper-plate")
+        elseif col == 2 then
+          assert(not main.use_filters and not main.get_filter(1))
+        else
+          assert(
+            main.use_filters and main.inserter_filter_mode == "whitelist" and main.get_filter(1).name == "iron-plate"
+          )
+        end
+        -- Reversing the source belt swaps its lanes.
+        assert(belt.get_transport_line(col == 1 and 2 or 1).get_item_count("iron-plate") == 1)
+        assert(belt.get_transport_line(col == 1 and 1 or 2).get_item_count("stone") == 1)
       end
     end
     if tick == 500 then
@@ -176,7 +201,7 @@ local function check_robots(player, tick)
 end
 
 script.on_event(defines.events.on_tick, function(event)
-  if event.tick ~= 3 and event.tick ~= 500 and event.tick ~= 1200 then
+  if event.tick ~= 3 and event.tick ~= 500 and event.tick ~= 1200 and event.tick ~= 2400 then
     return
   end
   local player = assert(game.get_player(1))
@@ -186,7 +211,7 @@ script.on_event(defines.events.on_tick, function(event)
   if script.active_mods["miniloader-redux"] then
     check_robots(player, event.tick)
     check_cancellation(player, event.tick)
-    if event.tick < 1200 then
+    if event.tick < 2400 then
       return
     end
   end

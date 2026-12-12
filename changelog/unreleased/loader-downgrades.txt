@@ -1,0 +1,2 @@
+  Bugfixes:
+    - The upgrade planner can now replace either transport tube loader with a Miniloader (Redux) tier while keeping items in transit.

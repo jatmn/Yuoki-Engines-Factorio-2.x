@@ -208,7 +208,45 @@ local function remember(key, swap)
   end
 end
 
-local function new_swap(old, belt, target, quality, tick)
+local function redux_direction(swap)
+  return swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
+end
+
+local function sync_settings(swap, belt)
+  swap.direction, swap.mode = belt.direction, belt.loader_type
+  if swap.old ~= belt then
+    return
+  end
+  swap.filters = {}
+  for i = 1, belt.filter_slot_count do
+    swap.filters[i] = belt.get_filter(i)
+  end
+  swap.filter_mode = belt.loader_filter_mode
+  if belt.prototype.loader_adjustable_belt_stack_size then
+    swap.stack_size = belt.loader_belt_stack_size_override
+  end
+
+  local ghost = swap.ghost
+  if not (ghost and ghost.valid) then
+    return
+  end
+  -- Redux reads orientation from tags but filters from the built inserter.
+  local tags = ghost.tags or {}
+  tags.no_snapping = "true"
+  tags.ml_config = { direction = redux_direction(swap), loader_type = swap.mode }
+  ghost.tags = tags
+  if ghost.filter_slot_count > 0 then
+    for i = 1, ghost.filter_slot_count do
+      ghost.set_filter(i, swap.filters[i])
+    end
+    ghost.use_filters = swap.filter_mode ~= "none"
+    if ghost.use_filters then
+      ghost.inserter_filter_mode = swap.filter_mode
+    end
+  end
+end
+
+local function new_swap(old, belt, target, quality, tick, planner_ghost)
   local swap = {
     old = old,
     belt = belt,
@@ -218,19 +256,9 @@ local function new_swap(old, belt, target, quality, tick)
     target = target,
     quality = quality,
     tick = tick,
-    direction = belt.direction,
-    mode = belt.loader_type,
+    ghost = planner_ghost,
   }
-  if old == belt then
-    swap.filters = {}
-    for i = 1, belt.filter_slot_count do
-      swap.filters[i] = belt.get_filter(i)
-    end
-    swap.filter_mode = belt.loader_filter_mode
-    if belt.prototype.loader_adjustable_belt_stack_size then
-      swap.stack_size = belt.loader_belt_stack_size_override
-    end
-  end
+  sync_settings(swap, belt)
   return swap
 end
 
@@ -489,7 +517,8 @@ function M.register(loaders, snap)
         if belt then
           if swap.awaiting_mining then
             swap.awaiting_mining = nil
-            swap.direction, swap.mode = belt.direction, belt.loader_type
+            -- Settings may have changed while the construction order was waiting.
+            sync_settings(swap, belt)
           end
           swap.cargo = take_cargo(belt, hands)
         end
@@ -697,7 +726,7 @@ function M.register(loaders, snap)
       if belt and not configured and (belt.loader_type ~= swap.mode or belt.direction ~= swap.direction) then
         -- Apply Redux's blueprint tags so its inserter vectors and operating
         -- mode agree with the original belt, even for a perpendicular cursor.
-        local direction = swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
+        local direction = redux_direction(swap)
         local config = {
           loader_type = swap.mode,
           direction = direction,
@@ -750,7 +779,9 @@ function M.register(loaders, snap)
     build_filters[#build_filters + 1] = { filter = "name", name = name }
     build_filters[#build_filters + 1] = { filter = "ghost_name", name = name }
   end
+  local redux_targets = {}
   for name in pairs(registry) do
+    redux_targets["yi-engines-" .. name .. "-upgrade"] = name
     build_filters[#build_filters + 1] = { filter = "name", name = name }
     build_filters[#build_filters + 1] = { filter = "ghost_name", name = name }
     mine_filters[#mine_filters + 1] = { filter = "name", name = name }
@@ -782,9 +813,13 @@ function M.register(loaders, snap)
     local native = placers[target]
     local key = position_key(entity.surface, entity.position)
     local swap = storage.loader_swaps and storage.loader_swaps[key]
+    local replacement = loaders[entity.name] and redux_targets[target]
     if registry[entity.name] and native and target ~= native .. "-placement" then
+      replacement = native .. "-placement"
+    end
+    if replacement then
       -- An in-place robot upgrade skips pre-mining. Queue ordinary construction
-      -- so pre_mined can collect both lanes and hands before Redux removes them.
+      -- so pre_mined can collect both lanes and any inserter hands.
       local force, player = entity.force, event.player_index
       if not entity.cancel_upgrade(force, player) or swap then
         return
@@ -792,12 +827,12 @@ function M.register(loaders, snap)
       local belt, hands = assembly(entity)
       -- The planner records its own undo item after this event. Start a new
       -- item here so the removal and ghost never join an unrelated build.
-      if not belt or controlled(belt, hands) or not entity.order_deconstruction(force, player, 0) then
+      if not belt or (#hands > 0 and controlled(belt, hands)) or not entity.order_deconstruction(force, player, 0) then
         return
       end
       local ghost = entity.surface.create_entity({
         name = "entity-ghost",
-        inner_name = native .. "-placement",
+        inner_name = replacement,
         position = entity.position,
         direction = entity.direction,
         quality = event.quality,
@@ -810,8 +845,8 @@ function M.register(loaders, snap)
         return
       end
       -- Watch the ghost immediately, but collect cargo only when mining starts.
-      swap = new_swap(entity, belt, ghost.ghost_name, ghost.quality.name, event.tick)
-      swap.ghost, swap.awaiting_mining = ghost, true
+      swap = new_swap(entity, belt, ghost.ghost_name, ghost.quality.name, event.tick, ghost)
+      swap.awaiting_mining = true
       remember(key, swap)
       return
     end

@@ -103,7 +103,7 @@ from **Select upgrade** and the first robot order fails at tick 3.
 
 ```sh
 "$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" \
-  --test-scenario loader-upgrades --test-ticks 1201
+  --test-scenario loader-upgrades --test-ticks 2401
 ```
 
 For the compatibility regression, copy the `loader-variants` folder to the
@@ -120,14 +120,14 @@ each visible miniloader tier to upgrade to each transport tube loader.
 Canceling a separate ghost before mining must leave the loaded miniloader
 in place with no removal order. For the remaining orders, robots
 remove the old loaders before replacements arrive at tick 500. At tick 1200
-the scenario tries the reverse planner order on each finished loader. Factorio
-must reject it and leave both the belt and inserter cargo on the loader.
-Use the build cursor for Yuoki-to-Redux replacements.
+the scenario orders each transport tube loader back to its original Redux
+tier. At tick 2400 it checks the rebuilt miniloader’s filter and both cargo lanes.
 
 For a graphical check, open an upgrade planner with Redux enabled. Select each
 available miniloader tier in **From** and open **To**. Both the orange and green
 transport tube loaders should appear. Start a new row and select each Yuoki
-loader in **From**. The other Yuoki tier should be available in **To**.
+loader in **From**. The other Yuoki tier and every
+available Redux tier should appear in **To**.
 
 Factorio 2.1's stock loaders are hidden 1×2 entities. The scenario checks their groups and
 exercises direct swaps and planner orders if a mod supplies visible 1×1

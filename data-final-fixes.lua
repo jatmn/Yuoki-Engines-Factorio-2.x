@@ -15,8 +15,28 @@ local function register_miniloader(inserter)
   profiles[#profiles + 1] = geometry
 end
 if registry then
+  -- Both Yuoki tiers share geometry through next_upgrade. Give each Redux
+  -- tier a planner target with that geometry, leaving its real inserter alone.
+  local loader = data.raw["loader-1x1"].ye_tranport_tube_orange_loader
   for name in pairs(registry.data) do
-    register_miniloader(data.raw.inserter[name])
+    local inserter = data.raw.inserter[name]
+    register_miniloader(inserter)
+    data:extend({
+      {
+        type = "simple-entity-with-owner",
+        name = "yi-engines-" .. name .. "-upgrade",
+        hidden_in_factoriopedia = true,
+        localised_name = inserter.localised_name or { "entity-name." .. name },
+        icons = inserter.icons,
+        flags = loader.flags,
+        picture = { filename = "__core__/graphics/empty.png", size = 1 },
+        collision_box = loader.collision_box,
+        collision_mask = masks.get_mask(loader),
+        selection_box = loader.selection_box,
+        placeable_by = { item = name, count = 1 },
+        fast_replaceable_group = loader.fast_replaceable_group,
+      },
+    })
   end
 end
 
