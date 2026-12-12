@@ -76,6 +76,55 @@ local function check_loaders(player)
   end
 end
 
+local compare = require("util").table.compare
+
+local function plan_replacement(player, main, target)
+  local match
+  for name, candidate in
+    pairs(prototypes.get_entity_filtered({ { filter = "type", type = "simple-entity-with-owner" } }))
+  do
+    if
+      name:find(target .. "-upgrade", 1, true) == 1
+      and not candidate.hidden
+      and compare(main.prototype.collision_box, candidate.collision_box)
+      and compare(main.prototype.collision_mask, candidate.collision_mask)
+    then
+      assert(not match, "Duplicate planner choice for " .. main.name)
+      match = name
+    end
+  end
+  order(player, main, assert(match, main.name .. " to " .. target))
+  assert(main.to_be_deconstructed(), main.name .. " to " .. target)
+end
+
+local function check_cancellation(player, tick)
+  local surface, pos = player.surface, { x = 3.5, y = 0.5 }
+  local name = "hps__ml-fast-miniloader"
+  if tick == 3 then
+    local main =
+      assert(surface.create_entity({ name = name, position = pos, force = player.force, raise_built = true }))
+    plan_replacement(player, main, orange)
+    surface.find_entity(name .. "-l", pos).get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
+    surface.find_entity("entity-ghost", pos).order_deconstruction(player.force, player)
+  elseif tick == 500 then
+    local main = assert(surface.find_entity(name, pos), "Canceled upgrade mined the miniloader")
+    assert(not main.to_be_deconstructed() and not surface.find_entity("entity-ghost", pos))
+    local belt = assert(surface.find_entity(name .. "-l", pos))
+    assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
+    if script.active_mods["loader-variants"] then
+      local hand = assert(surface.find_entity(name .. "-i", pos))
+      hand.held_stack.set_stack({ name = "stone" })
+      player.cursor_stack.set_stack({ name = "test-other-loader", count = 2 })
+      assert(player.can_build_from_cursor({ position = pos }))
+      player.build_from_cursor({ position = pos })
+      assert(main.valid and player.cursor_stack.count == 2 and hand.held_stack.name == "stone")
+      assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
+    end
+  elseif tick == 1200 then
+    assert(surface.find_entity(name, pos).minable)
+  end
+end
+
 local function check_robots(player, tick)
   local surface = player.surface
   local function build(name, pos)
@@ -98,15 +147,13 @@ local function check_robots(player, tick)
     tiers[#tiers + 1] = "turbo-"
   end
   for row, target in ipairs({ orange, green }) do
-    assert(not prototypes.entity[target .. "-upgrade"].hidden)
     for col, prefix in ipairs(tiers) do
       local pos = { x = col * 3 - 7.5, y = row * 3 + 0.5 }
       local name = "hps__ml-" .. prefix .. "miniloader"
       if tick == 3 then
         local main = build(name, pos)
         local belt = assert(surface.find_entity(name .. "-l", pos))
-        order(player, main, target .. "-upgrade")
-        assert(main.to_be_deconstructed(), name .. " to " .. target)
+        plan_replacement(player, main, target)
         -- Cargo arriving after the planner order must survive the wait for construction supplies.
         belt.get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
         main.held_stack.set_stack({ name = "stone" })
@@ -138,6 +185,7 @@ script.on_event(defines.events.on_tick, function(event)
   end
   if script.active_mods["miniloader-redux"] then
     check_robots(player, event.tick)
+    check_cancellation(player, event.tick)
     if event.tick < 1200 then
       return
     end

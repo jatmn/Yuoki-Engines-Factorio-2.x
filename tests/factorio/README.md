@@ -106,11 +106,19 @@ from **Select upgrade** and the first robot order fails at tick 3.
   --test-scenario loader-upgrades --test-ticks 1201
 ```
 
+For the compatibility regression, copy the `loader-variants` folder to the
+test mod directory and enable it alongside Redux. This test-only mod gives
+Fast its own collision box and adds a cursor item that could otherwise
+replace the visible inserter and destroy its loaded parts. The scenario
+checks that the item stays in the cursor and the assembly keeps its cargo.
+
 Expect `LOADER_UPGRADES: passed`. The scenario checks the loader groups,
-the orange-to-green default, explicit planner
-orders in both directions between Yuoki tiers and cursor swaps.
+the orange-to-green default, planner orders in both directions between
+Yuoki tiers and cursor swaps.
 With Redux it also checks cursor cargo in both directions and orders
-each visible miniloader tier to upgrade to each transport tube loader. Robots
+each visible miniloader tier to upgrade to each transport tube loader.
+Canceling a separate ghost before mining must leave the loaded miniloader
+in place with no removal order. For the remaining orders, robots
 remove the old loaders before replacements arrive at tick 500. At tick 1200
 the scenario tries the reverse planner order on each finished loader. Factorio
 must reject it and leave both the belt and inserter cargo on the loader.
