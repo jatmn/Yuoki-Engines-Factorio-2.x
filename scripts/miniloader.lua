@@ -208,6 +208,10 @@ local function remember(key, swap)
   end
 end
 
+local function redux_direction(swap)
+  return swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
+end
+
 local function new_swap(old, belt, target, quality, tick)
   local swap = {
     old = old,
@@ -697,7 +701,7 @@ function M.register(loaders, snap)
       if belt and not configured and (belt.loader_type ~= swap.mode or belt.direction ~= swap.direction) then
         -- Apply Redux's blueprint tags so its inserter vectors and operating
         -- mode agree with the original belt, even for a perpendicular cursor.
-        local direction = swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
+        local direction = redux_direction(swap)
         local config = {
           loader_type = swap.mode,
           direction = direction,
@@ -750,7 +754,9 @@ function M.register(loaders, snap)
     build_filters[#build_filters + 1] = { filter = "name", name = name }
     build_filters[#build_filters + 1] = { filter = "ghost_name", name = name }
   end
+  local redux_targets = {}
   for name in pairs(registry) do
+    redux_targets["yi-engines-" .. name .. "-upgrade"] = name
     build_filters[#build_filters + 1] = { filter = "name", name = name }
     build_filters[#build_filters + 1] = { filter = "ghost_name", name = name }
     mine_filters[#mine_filters + 1] = { filter = "name", name = name }
@@ -782,9 +788,13 @@ function M.register(loaders, snap)
     local native = placers[target]
     local key = position_key(entity.surface, entity.position)
     local swap = storage.loader_swaps and storage.loader_swaps[key]
+    local replacement = loaders[entity.name] and redux_targets[target]
     if registry[entity.name] and native and target ~= native .. "-placement" then
+      replacement = native .. "-placement"
+    end
+    if replacement then
       -- An in-place robot upgrade skips pre-mining. Queue ordinary construction
-      -- so pre_mined can collect both lanes and hands before Redux removes them.
+      -- so pre_mined can collect both lanes and any inserter hands.
       local force, player = entity.force, event.player_index
       if not entity.cancel_upgrade(force, player) or swap then
         return
@@ -792,12 +802,12 @@ function M.register(loaders, snap)
       local belt, hands = assembly(entity)
       -- The planner records its own undo item after this event. Start a new
       -- item here so the removal and ghost never join an unrelated build.
-      if not belt or controlled(belt, hands) or not entity.order_deconstruction(force, player, 0) then
+      if not belt or (#hands > 0 and controlled(belt, hands)) or not entity.order_deconstruction(force, player, 0) then
         return
       end
       local ghost = entity.surface.create_entity({
         name = "entity-ghost",
-        inner_name = native .. "-placement",
+        inner_name = replacement,
         position = entity.position,
         direction = entity.direction,
         quality = event.quality,
@@ -811,6 +821,23 @@ function M.register(loaders, snap)
       end
       -- Watch the ghost immediately, but collect cargo only when mining starts.
       swap = new_swap(entity, belt, ghost.ghost_name, ghost.quality.name, event.tick)
+      if swap.filters then
+        -- Build Redux in the original mode so its hands and belt agree from the start.
+        ghost.tags = {
+          no_snapping = "true",
+          ml_config = { direction = redux_direction(swap), loader_type = swap.mode },
+        }
+        -- Redux reads filters from the built inserter even when it has configuration tags.
+        if ghost.filter_slot_count > 0 then
+          for i, filter in pairs(swap.filters) do
+            ghost.set_filter(i, filter)
+          end
+          if swap.filter_mode ~= "none" then
+            ghost.use_filters = true
+            ghost.inserter_filter_mode = swap.filter_mode
+          end
+        end
+      end
       swap.ghost, swap.awaiting_mining = ghost, true
       remember(key, swap)
       return
