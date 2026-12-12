@@ -114,6 +114,10 @@ local function check_robots(player, tick)
         assert(not surface.find_entity(name, pos) and surface.find_entity("entity-ghost", pos))
       else
         local loader = assert(surface.find_entity(target, pos), name .. " to " .. target)
+        -- The native loader and Redux inserter have different collision masks.
+        -- A reverse planner attempt must leave the loaded entity in place.
+        order(player, loader, name)
+        assert(not loader.get_upgrade_target() and not loader.to_be_deconstructed(), target .. " to " .. name)
         assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
         assert(loader.get_transport_line(2).get_item_count("stone") == 1)
       end
