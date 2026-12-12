@@ -97,16 +97,17 @@ not native saves produced by an older Factorio executable.
 
 Copy `loader-upgrades/control.lua` to `WRITE_DATA/scenarios/loader-upgrades/control.lua`.
 Run on base and Space Age, each with and without Miniloader (Redux).
+Repeat the Redux cases with Squeak Through 2 enabled at its default settings.
+It shrinks the Redux inserters’ collision boxes. A mismatched target disappears
+from **Select upgrade** and the first robot order fails at tick 3.
 
 ```sh
 "$FACTORIO" --config "$CONFIG" --mod-directory "$MODS" \
   --test-scenario loader-upgrades --test-ticks 1201
 ```
 
-Expect `LOADER_UPGRADES: passed`. The scenario checks force visibility before
-setting any planner filters. A scripted mapper can name entities missing from
-the picker. With Redux the test also switches forces and checks visibility again.
-It checks the loader groups, the orange-to-green default, explicit planner
+Expect `LOADER_UPGRADES: passed`. The scenario checks the loader groups,
+the orange-to-green default, explicit planner
 orders in both directions between Yuoki tiers and cursor swaps.
 With Redux it also checks cursor cargo in both directions and orders
 each visible miniloader tier to upgrade to each transport tube loader. Robots

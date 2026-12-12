@@ -31,27 +31,8 @@ local function replace(player, source, target)
   return assert(player.surface.find_entity(target, pos))
 end
 
--- set_mapper accepts entity names even when the force cannot see them in the picker.
-local function check_visibility(force)
-  for _, name in ipairs({ orange, green }) do
-    assert(force.is_visible({ type = "item", name = name }), name)
-    assert(force.is_visible({ type = "entity", name = name }), "Missing From: " .. name)
-    if script.active_mods["miniloader-redux"] then
-      assert(force.is_visible({ type = "entity", name = name .. "-upgrade" }), "Missing To: " .. name)
-    end
-  end
-end
-
 local function check_loaders(player)
   player.force.research_all_technologies()
-  check_visibility(player.force)
-  if script.active_mods["miniloader-redux"] then
-    local original = player.force
-    player.force = game.create_force("loader-upgrades")
-    player.force.research_all_technologies()
-    check_visibility(player.force)
-    player.force = original
-  end
   local vanilla = { "loader", "fast-loader", "express-loader" }
   if script.active_mods["space-age"] then
     vanilla[#vanilla + 1] = "turbo-loader"

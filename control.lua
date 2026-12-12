@@ -78,32 +78,8 @@ end
 
 require("scripts.miniloader").register(LOADER_NAMES, snap_transport_tube_loader)
 
--- The item unlocks only its hidden cursor placer. Expose the planner source
--- and target when a player joins (including existing saves) or changes force.
-if script.active_mods["miniloader-redux"] then
-  script.on_event({ defines.events.on_player_joined_game, defines.events.on_player_changed_force }, function(event)
-    local force = game.get_player(event.player_index).force
-    for name in pairs(LOADER_NAMES) do
-      local target = name .. "-upgrade"
-      if prototypes.entity[target] then
-        force.set_script_visible({ type = "entity", name = name }, true)
-        force.set_script_visible({ type = "entity", name = target }, true)
-      end
-    end
-  end)
-end
-
+-- Recipe defaults do not update saved force state when startup settings change.
 script.on_configuration_changed(function(event)
-  if event.mod_changes["miniloader-redux"] and not script.active_mods["miniloader-redux"] then
-    -- The item places the native loader again, so restore computed visibility.
-    for _, force in pairs(game.forces) do
-      for name in pairs(LOADER_NAMES) do
-        force.set_script_visible({ type = "entity", name = name }, nil)
-      end
-    end
-  end
-
-  -- Recipe defaults do not update saved force state when startup settings change.
   if not (event.mod_changes["yi_engines"] or event.mod_startup_settings_changed or event.migration_applied) then
     return
   end

@@ -40,11 +40,12 @@ for _, tier in ipairs({ "orange", "green" }) do
     loader.placeable_by = { item = name, count = 1 }
     data.raw.item[name].place_result = placer.name
 
-    -- The planner requires an exact collision mask match. The inserter mask
-    -- would block cursor placement on the player, so use a separate target.
+    -- The planner requires the final Redux box and mask. Squeak Through 2
+    -- shrinks inserters without changing the native loaders or cursor placers.
     local upgrade = table.deepcopy(placer)
     upgrade.name = name .. "-upgrade"
     upgrade.hidden = false
+    upgrade.collision_box = miniloader.collision_box
     upgrade.collision_mask = masks.get_mask(miniloader)
     upgrade.minable = nil
     data:extend({ upgrade })
