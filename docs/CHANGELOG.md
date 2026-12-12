@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.5](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.4...v1.3.5) (2026-12-12)
+
+
+### Bug Fixes
+
+* **loader:** allow planner downgrades from Yuoki to Miniloader (Redux) ([#36](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/36)) ([dcc80e8](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/dcc80e8b63654cc791e309d5128adb88b0f42a03))
+
 ## [1.3.4](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.3...v1.3.4) (2026-12-12)
 
 
