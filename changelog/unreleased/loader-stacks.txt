@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Fixed stacked items appearing on top of orange and green transport tube loaders.
