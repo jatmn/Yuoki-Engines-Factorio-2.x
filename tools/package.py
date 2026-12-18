@@ -6,6 +6,7 @@ import json
 from pathlib import Path, PureWindowsPath
 import re
 import stat
+import shutil
 import subprocess
 import tempfile
 
@@ -64,12 +65,17 @@ def package_inputs():
 
 
 def pack(output):
+    bun = shutil.which('bun')
+    if not bun:
+        version = (ROOT / '.bun-version').read_text().strip()
+        raise SystemExit(f'Install Bun {version} for packaging (see docs/releases.md).')
     info, sources, overrides = package_inputs()
     name = f'{info["name"]}_{info["version"]}'
     target = output / f'{name}.zip'
     for file in sources:
         release_source(file)
     manifest = {
+        'root': str(ROOT),
         'name': name,
         'files': sources,
         'overrides': {path: data.decode('utf-8') for path, data in overrides.items()},
@@ -80,13 +86,15 @@ def pack(output):
         staged = Path(scratch) / target.name
         with staged.open('wb') as archive:
             subprocess.run(
-                ['bun', '--no-env-file', '--no-install', 'tools/write-zip.mjs'],
+                [bun, '--no-env-file', '--no-install', '--disable-warning=ExperimentalWarning',
+                 'tools/write-zip.mjs'],
                 input=json.dumps(manifest).encode(), cwd=ROOT, stdout=archive, check=True,
             )
+        # Finish both writes before publishing either file. Each rename is atomic.
+        checksum = Path(scratch) / 'SHA256SUMS'
+        checksum.write_text(f'{hashlib.sha256(staged.read_bytes()).hexdigest()}  {target.name}\n')
         staged.replace(target)
-    (output / 'SHA256SUMS').write_text(
-        f'{hashlib.sha256(target.read_bytes()).hexdigest()}  {target.name}\n'
-    )
+        checksum.replace(output / checksum.name)
     print(target)
     return target
 

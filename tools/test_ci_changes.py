@@ -202,6 +202,7 @@ class RoutingTests(unittest.TestCase):
             (['tools/changelog.py', 'tools/prepare_release.py', 'tools/release_metadata.py'],
              {'python', 'package'}),
             (['tools/release-metadata.json'], {'python', 'package'}),
+            (['.bun-version'], {'python', 'package'}),
             (['tools/write-zip.mjs'], {'python', 'package'}),
             (['tools/package.py', 'tools/validate_package.py'], {'python', 'package'}),
             (['info.json', 'locale/en/yuoki.cfg', 'graphics/new.png'], {'package'}),

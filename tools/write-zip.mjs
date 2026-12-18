@@ -1,12 +1,16 @@
 // package.py validates the tracked paths and supplies them in release order.
 import { readFileSync, writeFileSync } from "node:fs";
-import { createZipArchiveSync, ZipEntry } from "node:zlib";
+import { resolve } from "node:path";
 
-if (Bun.version !== "1.5.0") {
-  throw new Error("Use Bun 1.5.0 for reproducible release archives");
+const pin = (
+  await Bun.file(new URL("../.bun-version", import.meta.url)).text()
+).trim();
+if (Bun.version !== pin) {
+  throw new Error(`Use Bun ${pin} for release archives (found ${Bun.version})`);
 }
 
-const { name, files, overrides } = await Bun.stdin.json();
+const { createZipArchiveSync, ZipEntry } = await import("node:zlib");
+const { root, name, files, overrides } = await Bun.stdin.json();
 // Bun.Archive uses filesystem or wall-clock times. ZipEntry lets us set
 // the same local DOS timestamp on every host, even after a fresh checkout.
 const modified = new Date(2026, 9, 8);
@@ -15,7 +19,7 @@ function* entries() {
   for (const file of files) {
     const data = Object.hasOwn(overrides, file)
       ? Buffer.from(overrides[file])
-      : readFileSync(file);
+      : readFileSync(resolve(root, file));
     yield ZipEntry.createSync(`${name}/${file}`, data, {
       modified,
       mode: 0o644,

@@ -1,10 +1,6 @@
 # Contributing
 
-Use Python 3 and [Bun 1.5.0](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0)
-for packaging and release tests. Python selects and validates the sources.
-The Bun writer uses the experimental `node:zlib` ZIP API to preserve the
-previous writer's fixed timestamps and permissions. Compression changes
-the ZIP checksum. The mod itself needs neither tool.
+Packaging and release tests require Python 3 and the [pinned Bun release](docs/releases.md).
 
 Search existing issues and pull requests for overlapping work, then use a topic
 branch and a focused PR against the intended maintenance branch. Preserve
