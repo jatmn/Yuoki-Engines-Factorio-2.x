@@ -1,5 +1,10 @@
 # Releasing Yuoki Engines
 
+Use Python 3 and [Bun 1.5.0](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0)
+for packaging and release tests. Python selects and validates the sources.
+Bun's experimental `node:zlib` ZIP writer fixes entry times and permissions
+for repeatable builds. The mod itself needs neither tool.
+
 The **Release Please** workflow maintains a **draft release PR** on `main`.
 Merge ordinary PRs while it is open. Mark the release PR ready and merge it
 when the release is ready to publish.

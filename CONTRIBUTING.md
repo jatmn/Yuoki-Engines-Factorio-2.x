@@ -1,5 +1,10 @@
 # Contributing
 
+Use Python 3 and [Bun 1.5.0](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0)
+for packaging and release tests. Python selects and validates the sources.
+Bun's experimental `node:zlib` ZIP writer fixes entry times and permissions
+for repeatable builds. The mod itself needs neither tool.
+
 Search existing issues and pull requests for overlapping work, then use a topic
 branch and a focused PR against the intended maintenance branch. Preserve
 upstream attribution and [LICENSE.md](LICENSE.md). Do not bump `info.json`,

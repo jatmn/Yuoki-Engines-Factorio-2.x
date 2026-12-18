@@ -15,7 +15,7 @@ def classify(paths):
             '.luacheckrc', '.stylua.toml', '.github/workflows/lua.yml'
         }:
             checks['lua'] = True
-        if path.endswith('.py') or path in {'.ruff.toml', '.github/workflows/python.yml'}:
+        if path == 'tools/write-zip.mjs' or path.endswith('.py') or path in {'.ruff.toml', '.github/workflows/python.yml'}:
             checks['python'] = True
         if path in {'.github/release-please-config.json',
                     '.github/.release-please-manifest.json', '.github/version.txt',
@@ -32,7 +32,7 @@ def classify(paths):
             part.startswith('.') or part in {'build', '__pycache__'} for part in parts
         )
         if shipped or path in {
-            'tools/package.py', 'tools/validate_package.py', 'tools/changelog.py',
+            'tools/package.py', 'tools/write-zip.mjs', 'tools/validate_package.py', 'tools/changelog.py',
             'tools/prepare_release.py', 'tools/release_metadata.py',
             'tools/release-metadata.json', '.github/workflows/package.yml',
             '.github/.release-please-manifest.json', '.github/version.txt',

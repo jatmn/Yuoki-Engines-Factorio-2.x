@@ -6,7 +6,8 @@ import json
 from pathlib import Path, PureWindowsPath
 import re
 import stat
-import zipfile
+import subprocess
+import tempfile
 
 from changelog import (
     collect, fragment_files, next_snapshot_version, section, tracked_files, validate_latest_section,
@@ -66,13 +67,23 @@ def pack(output):
     info, sources, overrides = package_inputs()
     name = f'{info["name"]}_{info["version"]}'
     target = output / f'{name}.zip'
-    with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as package:
-        for file in sources:
-            source = release_source(file)
-            entry = zipfile.ZipInfo(f'{name}/{file}', date_time=(2026, 10, 8, 0, 0, 0))
-            entry.compress_type = zipfile.ZIP_DEFLATED
-            entry.external_attr = 0o644 << 16
-            package.writestr(entry, overrides[file] if file in overrides else source.read_bytes())
+    for file in sources:
+        release_source(file)
+    manifest = {
+        'name': name,
+        'files': sources,
+        'overrides': {path: data.decode('utf-8') for path, data in overrides.items()},
+    }
+
+    # Publish the ZIP only when Bun has written the entire archive.
+    with tempfile.TemporaryDirectory(dir=output) as scratch:
+        staged = Path(scratch) / target.name
+        with staged.open('wb') as archive:
+            subprocess.run(
+                ['bun', '--no-env-file', '--no-install', 'tools/write-zip.mjs'],
+                input=json.dumps(manifest).encode(), cwd=ROOT, stdout=archive, check=True,
+            )
+        staged.replace(target)
     (output / 'SHA256SUMS').write_text(
         f'{hashlib.sha256(target.read_bytes()).hexdigest()}  {target.name}\n'
     )
