@@ -1,5 +1,7 @@
 # Contributing
 
+Packaging and release tests require Python 3 and the [pinned Bun release](docs/releases.md).
+
 Search existing issues and pull requests for overlapping work, then use a topic
 branch and a focused PR against the intended maintenance branch. Preserve
 upstream attribution and [LICENSE.md](LICENSE.md). Do not bump `info.json`,

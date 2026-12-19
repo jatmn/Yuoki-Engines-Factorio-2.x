@@ -6,7 +6,9 @@ import json
 from pathlib import Path, PureWindowsPath
 import re
 import stat
-import zipfile
+import shutil
+import subprocess
+import tempfile
 
 from changelog import (
     collect, fragment_files, next_snapshot_version, section, tracked_files, validate_latest_section,
@@ -63,19 +65,36 @@ def package_inputs():
 
 
 def pack(output):
+    bun = shutil.which('bun')
+    if not bun:
+        version = (ROOT / '.bun-version').read_text().strip()
+        raise SystemExit(f'Install Bun {version} for packaging (see docs/releases.md).')
     info, sources, overrides = package_inputs()
     name = f'{info["name"]}_{info["version"]}'
     target = output / f'{name}.zip'
-    with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as package:
-        for file in sources:
-            source = release_source(file)
-            entry = zipfile.ZipInfo(f'{name}/{file}', date_time=(2026, 10, 8, 0, 0, 0))
-            entry.compress_type = zipfile.ZIP_DEFLATED
-            entry.external_attr = 0o644 << 16
-            package.writestr(entry, overrides[file] if file in overrides else source.read_bytes())
-    (output / 'SHA256SUMS').write_text(
-        f'{hashlib.sha256(target.read_bytes()).hexdigest()}  {target.name}\n'
-    )
+    for file in sources:
+        release_source(file)
+    manifest = {
+        'root': str(ROOT),
+        'name': name,
+        'files': sources,
+        'overrides': {path: data.decode('utf-8') for path, data in overrides.items()},
+    }
+
+    # Publish the ZIP only when Bun has written the entire archive.
+    with tempfile.TemporaryDirectory(dir=output) as scratch:
+        staged = Path(scratch) / target.name
+        with staged.open('wb') as archive:
+            subprocess.run(
+                [bun, '--no-env-file', '--no-install', '--disable-warning=ExperimentalWarning',
+                 'tools/write-zip.mjs'],
+                input=json.dumps(manifest).encode(), cwd=ROOT, stdout=archive, check=True,
+            )
+        # Finish both writes before publishing either file. Each rename is atomic.
+        checksum = Path(scratch) / 'SHA256SUMS'
+        checksum.write_text(f'{hashlib.sha256(staged.read_bytes()).hexdigest()}  {target.name}\n')
+        staged.replace(target)
+        checksum.replace(output / checksum.name)
     print(target)
     return target
 
