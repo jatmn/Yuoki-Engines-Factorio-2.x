@@ -212,16 +212,31 @@ local function redux_direction(swap)
   return swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
 end
 
-local function sync_settings(swap, belt)
-  swap.direction, swap.mode = belt.direction, belt.loader_type
-  if swap.old ~= belt then
+-- Redux reads filters from the main inserter when it creates the rest of the assembly.
+local function set_redux_filters(inserter, swap)
+  if inserter.filter_slot_count == 0 then
     return
   end
+  for i = 1, inserter.filter_slot_count do
+    inserter.set_filter(i, swap.filters[i])
+  end
+  inserter.use_filters = swap.filter_mode ~= "none"
+  if inserter.use_filters then
+    inserter.inserter_filter_mode = swap.filter_mode
+  end
+end
+
+local function sync_settings(swap, belt)
+  swap.direction, swap.mode = belt.direction, belt.loader_type
+  -- The Redux settings window edits the internal loader.
   swap.filters = {}
   for i = 1, belt.filter_slot_count do
     swap.filters[i] = belt.get_filter(i)
   end
-  swap.filter_mode = belt.loader_filter_mode
+  swap.filter_mode = belt.loader_filter_mode or "none"
+  if swap.old ~= belt then
+    return
+  end
   if belt.prototype.loader_adjustable_belt_stack_size then
     swap.stack_size = belt.loader_belt_stack_size_override
   end
@@ -230,20 +245,11 @@ local function sync_settings(swap, belt)
   if not (ghost and ghost.valid) then
     return
   end
-  -- Redux reads orientation from tags but filters from the built inserter.
   local tags = ghost.tags or {}
   tags.no_snapping = "true"
   tags.ml_config = { direction = redux_direction(swap), loader_type = swap.mode }
   ghost.tags = tags
-  if ghost.filter_slot_count > 0 then
-    for i = 1, ghost.filter_slot_count do
-      ghost.set_filter(i, swap.filters[i])
-    end
-    ghost.use_filters = swap.filter_mode ~= "none"
-    if ghost.use_filters then
-      ghost.inserter_filter_mode = swap.filter_mode
-    end
-  end
+  set_redux_filters(ghost, swap)
 end
 
 local function new_swap(old, belt, target, quality, tick, planner_ghost)
@@ -651,7 +657,7 @@ function M.register(loaders, snap)
     end
     local native = placers[name]
     local belt
-    local from_redux = swap and not swap.filters
+    local from_redux = swap and swap.old ~= swap.belt
     -- A sandbox can revive the proxy within the player's build without passing
     -- the player to script_raised_revive. Record the finished entity for that undo.
     local player_index = event.player_index or (swap and swap.player_index)
@@ -723,7 +729,12 @@ function M.register(loaders, snap)
       belt = assembly(entity)
       -- A Redux blueprint has already applied its explicit orientation, filters and controls.
       local configured = event.tags and event.tags.ml_config
-      if belt and not configured and (belt.loader_type ~= swap.mode or belt.direction ~= swap.direction) then
+      local filtered = swap.filters and (swap.filter_mode ~= "none" or next(swap.filters))
+      if
+        belt
+        and not configured
+        and (filtered or belt.loader_type ~= swap.mode or belt.direction ~= swap.direction)
+      then
         -- Apply Redux's blueprint tags so its inserter vectors and operating
         -- mode agree with the original belt, even for a perpendicular cursor.
         local direction = redux_direction(swap)
@@ -745,6 +756,9 @@ function M.register(loaders, snap)
         if replacement then
           replacement.last_user = entity.last_user
           replacement.health = entity.health
+          if filtered then
+            set_redux_filters(replacement, swap)
+          end
           forget(key)
           entity.destroy({ raise_destroy = true })
           script.raise_script_revive({ entity = replacement, tags = { ml_config = config, no_snapping = "true" } })
