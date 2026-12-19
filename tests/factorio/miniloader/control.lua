@@ -100,6 +100,8 @@ local function check_swap(player, surface, position, redux_name, target, ghost, 
     player.cursor_stack.set_stack({ name = redux_name, count = 2, quality = quality })
   end
   previous_count = undo.get_undo_item_count()
+  built.set_filter(2, { name = "stone" })
+  built.loader_filter_mode = "whitelist"
   placement.direction = defines.direction.east
   assert(player.can_build_from_cursor(placement), "red Yuoki to Redux")
   player.build_from_cursor(placement)
@@ -108,6 +110,7 @@ local function check_swap(player, surface, position, redux_name, target, ghost, 
   local restored =
     assert(surface.find_entities_filtered({ name = redux_name .. "-l", position = position })[1], "Redux belt missing")
   assert(restored.direction == original_direction and restored.loader_type == original_mode)
+  assert(restored.loader_filter_mode == "whitelist" and restored.get_filter(2).name == "stone")
   left, right = restored.get_transport_line(1), restored.get_transport_line(2)
   check_cargo(left, right)
   assert(neighbour.get_transport_line(1).get_item_count("coal") == 1)

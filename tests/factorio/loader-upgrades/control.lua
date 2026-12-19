@@ -47,11 +47,23 @@ local function check_loaders(player)
     assert(prototypes.entity[name .. "-placement"].fast_replaceable_group == "loader")
     local pos = assert(player.surface.find_non_colliding_position(name, { 4.5, 0.5 }, 3, 0.5, true))
     local loader = assert(player.surface.create_entity({ name = name, position = pos, force = player.force }))
+    local quality = prototypes.quality.rare and "rare" or "normal"
+    loader.set_filter(1, { name = "stone" })
+    loader.set_filter(4, { name = "iron-plate", quality = quality, comparator = "≥" })
+    loader.loader_filter_mode = "blacklist"
+    local function check_filters(belt)
+      assert(belt.loader_filter_mode == "blacklist", belt.name)
+      assert(belt.get_filter(1).name == "stone" and not belt.get_filter(2))
+      local filter = assert(belt.get_filter(4))
+      assert(filter.name == "iron-plate" and filter.quality == quality and filter.comparator == "≥")
+    end
     local function round_trip(other)
       check_order(player, loader, other)
       loader = replace(player, loader, other)
+      check_filters(loader)
       check_order(player, loader, name)
       loader = replace(player, loader, name)
+      check_filters(loader)
     end
     if name == orange then
       round_trip(green)
@@ -68,8 +80,11 @@ local function check_loaders(player)
       loader.get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
       local main = replace(player, loader, redux)
       local belt = assert(player.surface.find_entity(redux .. "-l", pos))
+      check_filters(belt)
+      assert(main.use_filters and main.inserter_filter_mode == "blacklist" and main.get_filter(4).name == "iron-plate")
       assert(belt.get_transport_line(1).get_item_count("iron-plate") == 1)
       loader = replace(player, main, name)
+      check_filters(loader)
       assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
     end
     loader.destroy()
@@ -155,6 +170,12 @@ local function check_robots(player, tick)
         local main = build(name, pos)
         local belt = assert(surface.find_entity(name .. "-l", pos))
         plan_replacement(player, main, target)
+        -- Redux opens its internal loader for editing. Change the filter after ordering.
+        player.opened = main
+        assert(player.opened == belt)
+        belt.set_filter(1, { name = "iron-plate" })
+        belt.loader_filter_mode = "whitelist"
+        player.opened = nil
         -- Cargo arriving after the planner order must survive the wait for construction supplies.
         belt.get_transport_line(1).force_insert_at(0.25, { name = "iron-plate" })
         main.held_stack.set_stack({ name = "stone" })
@@ -164,8 +185,7 @@ local function check_robots(player, tick)
         local loader = assert(surface.find_entity(target, pos), name .. " to " .. target)
         assert(loader.get_transport_line(1).get_item_count("iron-plate") == 1)
         assert(loader.get_transport_line(2).get_item_count("stone") == 1)
-        loader.set_filter(1, { name = "iron-plate" })
-        loader.loader_filter_mode = "whitelist"
+        assert(loader.loader_filter_mode == "whitelist" and loader.get_filter(1).name == "iron-plate")
         plan_replacement(player, loader, name)
         -- Change the source after ordering, while robots are still on their way.
         if col == 1 then
