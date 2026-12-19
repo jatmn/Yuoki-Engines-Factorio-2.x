@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.6](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.5...v1.3.6) (2026-12-19)
+
+
+### Bug Fixes
+
+* **loader:** draw transport tube covers above stacked items ([#38](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/38)) ([d87db2b](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/d87db2b7392743b990cb36bc391eb09b8a08ef4d))
+* **loader:** preserve filters when swapping with Miniloader (Redux) ([#41](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/41)) ([c12fdf9](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/c12fdf933190ebf94eb26bcac8eb0b1275898a20))
+
+
+### Build
+
+* write reproducible mod archives with Bun 1.5 ([#40](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/40)) ([44afd97](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/44afd9712beeb56e889a8308bfe965a50f6687cb))
+
 ## [1.3.5](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.4...v1.3.5) (2026-12-12)
 
 
