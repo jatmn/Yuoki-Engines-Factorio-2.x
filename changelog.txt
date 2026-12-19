@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.3.6
+Date: 2026-12-18
+  Bugfixes:
+    - Transport tube loaders now keep their filters when swapped with Miniloader (Redux) by hand or with the upgrade planner.
+    - Fixed stacked items appearing on top of orange and green transport tube loaders.
+---------------------------------------------------------------------------------------------------
 Version: 1.3.5
 Date: 2026-12-11
   Bugfixes:
