@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Transport tube loaders now keep their filters when swapped with Miniloader (Redux) by hand or with the upgrade planner.
