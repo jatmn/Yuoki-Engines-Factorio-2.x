@@ -301,6 +301,8 @@ end
 local function check_delayed_orders(player, tick)
   local surface = player.surface
   local source, peer, late = { 1.5, -0.5 }, { 5.5, -0.5 }, { -3.5, 0.5 }
+  local staggered = { 6.5, 1.5 }
+  local express = "hps__ml-express-miniloader"
   local fast = "hps__ml-fast-miniloader"
   local chute = "hps__ml-chute-miniloader"
   local chest = surface.find_entity("storage-chest", { 0.5, 1.5 })
@@ -310,6 +312,7 @@ local function check_delayed_orders(player, tick)
   if tick == 1500 then
     local loader = build(source)
     connect(loader, build(peer), green_wire)
+    connect(loader, build(staggered), red_wire)
     plan_replacement(player, loader, fast)
     if prototypes.entity[chute] then
       local wired = build(late)
@@ -328,11 +331,18 @@ local function check_delayed_orders(player, tick)
     assert(not surface.find_entity(orange, source) and surface.find_entity("entity-ghost", source))
     order(player, surface.find_entity(orange, peer), green)
     chest.insert({ name = green, count = 1 })
+    local second = assert(surface.find_entity(orange, staggered))
+    plan_replacement(player, second, express)
+    connect(second, chest, green_wire)
+    chest.insert({ name = express, count = 1 })
   elseif tick == 2100 then
     assert(surface.find_entity(green, peer) and surface.find_entity("entity-ghost", source))
+    check_wire(assert(surface.find_entity(express, staggered)), chest, green_wire)
     chest.insert({ name = fast, count = 1 })
   elseif tick == 2400 then
-    check_wire(assert(surface.find_entity(fast, source)), assert(surface.find_entity(green, peer)), green_wire)
+    local first = assert(surface.find_entity(fast, source))
+    check_wire(first, assert(surface.find_entity(green, peer)), green_wire)
+    check_wire(first, assert(surface.find_entity(express, staggered)), red_wire)
   end
 end
 

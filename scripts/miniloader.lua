@@ -40,10 +40,12 @@ local function pending_wires(entity)
   end
   local wires
   for _, pending in pairs(storage.loader_swaps) do
-    for _, wire in ipairs(pending.wires or {}) do
-      if wire.other == entity then
-        wires = wires or {}
-        wires[#wires + 1] = wire
+    if pending.wires and pending.old ~= entity then
+      for _, wire in ipairs(pending.wires) do
+        if wire.other == entity then
+          wires = wires or {}
+          wires[#wires + 1] = wire
+        end
       end
     end
   end
@@ -75,12 +77,10 @@ local function incompatible_circuit(target, belt)
   return pending_wires(belt) ~= nil
 end
 
-local function add_wire(swap, wire)
-  swap.wires = swap.wires or {}
-  swap.wires[#swap.wires + 1] = wire
-end
-
 local function save_wires(swap, belt, hands)
+  -- The other end may have been mined before this replacement was ordered.
+  -- Share its pending wire record, then append connections still on the loader.
+  swap.wires = pending_wires(swap.old)
   local members = { [belt.unit_number] = belt }
   for _, hand in ipairs(hands) do
     members[hand.unit_number] = hand
@@ -91,19 +91,13 @@ local function save_wires(swap, belt, hands)
         local target = connection.target
         local other = target.owner
         if not members[other.unit_number] then
-          local wire = {
+          swap.wires = swap.wires or {}
+          swap.wires[#swap.wires + 1] = {
             id = connector.wire_connector_id,
             other = other,
             other_id = target.wire_connector_id,
             origin = connection.origin,
           }
-          add_wire(swap, wire)
-          -- Both ends can be mined before either robot delivers a replacement.
-          -- Share the wire so the first new endpoint is available to the second.
-          local peer = storage.loader_swaps and storage.loader_swaps[position_key(other.surface, other.position)]
-          if peer and peer.old == other and peer.awaiting_mining then
-            add_wire(peer, wire)
-          end
         end
       end
     end
@@ -612,7 +606,6 @@ function M.register(loaders, snap)
       return
     end
     -- Fast replacement disconnects wires before the player pre-mining event.
-    swap.wires = pending_wires(old)
     save_wires(swap, belt, hands)
     if swap.lab then
       swap.player_index = event.player_index
