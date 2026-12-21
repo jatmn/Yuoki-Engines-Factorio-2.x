@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.4.0
+Date: 2026-12-20
+  Features:
+    - Connect red and green wires to both transport tube loaders. Upgrades and downgrades keep wires and circuit settings, including swaps with circuit-capable Miniloader (Redux) tiers.
+  Bugfixes:
+    - Keep wires connected when one loader changes tier while robots wait for another loader. Cancel a queued Chute replacement if the original loader gains wires or controls.
+---------------------------------------------------------------------------------------------------
 Version: 1.3.6
 Date: 2026-12-18
   Bugfixes:
