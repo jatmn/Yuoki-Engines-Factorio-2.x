@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.6...v1.4.0) (2026-12-21)
+
+
+### Features
+
+* **loader:** keep circuit connections across transport tube upgrades ([#42](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/42)) ([5a08371](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/5a083717dcf266a33ccb2cbb62684f263ea92a76))
+
+
+### Bug Fixes
+
+* **loader:** preserve circuit connections during queued replacements ([#44](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/44)) ([f2ef50d](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/f2ef50df8e3aa8a5b5043f78daf0e1bd595fc413))
+
 ## [1.3.6](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.5...v1.3.6) (2026-12-19)
 
 
