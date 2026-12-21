@@ -32,6 +32,24 @@ local function assembly(main)
   return belt, hands
 end
 
+-- Mining one end removes the wire from the other loader. Keep the same
+-- wire record if that loader changes tier while the first build is waiting.
+local function pending_wires(entity)
+  if not storage.loader_ghosts then
+    return
+  end
+  local wires
+  for _, pending in pairs(storage.loader_swaps) do
+    for _, wire in ipairs(pending.wires or {}) do
+      if wire.other == entity then
+        wires = wires or {}
+        wires[#wires + 1] = wire
+      end
+    end
+  end
+  return wires
+end
+
 -- Redux disables wires and controls on its optional Chute.
 local function incompatible_circuit(target, belt)
   if not (target and target.nerf_mode) then
@@ -54,7 +72,7 @@ local function incompatible_circuit(target, belt)
       return true
     end
   end
-  return false
+  return pending_wires(belt) ~= nil
 end
 
 local function add_wire(swap, wire)
@@ -594,6 +612,7 @@ function M.register(loaders, snap)
       return
     end
     -- Fast replacement disconnects wires before the player pre-mining event.
+    swap.wires = pending_wires(old)
     save_wires(swap, belt, hands)
     if swap.lab then
       swap.player_index = event.player_index
@@ -605,6 +624,17 @@ function M.register(loaders, snap)
     script.on_event(defines.events.on_pre_build, pre_build)
   end
 
+  -- A player can wire the loader after ordering a Chute. Cancel before
+  -- mining takes any cargo, whether the ghost came from a planner or blueprint.
+  local function cancel_incompatible_order(old, ghost)
+    if ghost and ghost.valid and loaders[old.name] and incompatible_circuit(registry[ghost.ghost_name], old) then
+      ghost.destroy()
+      old.cancel_deconstruction(old.force)
+      return true
+    end
+    return false
+  end
+
   local function pre_mined(event)
     local old = event.entity
     local key = position_key(old.surface, old.position)
@@ -614,6 +644,10 @@ function M.register(loaders, snap)
         local belt, hands = assembly(old)
         if belt then
           if swap.awaiting_mining then
+            if cancel_incompatible_order(old, swap.ghost) then
+              forget(key)
+              return
+            end
             swap.awaiting_mining = nil
             -- Settings may have changed while the construction order was waiting.
             sync_settings(swap, belt)
@@ -658,6 +692,9 @@ function M.register(loaders, snap)
     if swap then
       recover(key, swap)
     end
+    if cancel_incompatible_order(old, ghost) then
+      return
+    end
     swap = new_swap(old, belt, target.name, quality and quality.name, event.tick)
     swap.ghost = ghost
     local tags = ghost and ghost.tags or {}
@@ -668,6 +705,32 @@ function M.register(loaders, snap)
     save_wires(swap, belt, hands)
     swap.cargo = take_cargo(belt, hands)
     remember(key, swap)
+  end
+
+  -- In-place upgrades skip pre_mined. Factorio reports the old entity and
+  -- its upgrade target immediately before building the new one on this tile.
+  local function upgrading(event)
+    local old = event.entity
+    if not (storage.loader_ghosts and old and old.valid and loaders[old.name]) then
+      return
+    end
+    local target, quality = old.get_upgrade_target()
+    if not (target and loaders[target.name]) then
+      return
+    end
+    local key = position_key(old.surface, old.position)
+    local wires = pending_wires(old)
+    if wires and not storage.loader_swaps[key] then
+      remember(key, {
+        old = old,
+        belt = old,
+        target = target.name,
+        force = old.force,
+        quality = quality and quality.name,
+        tick = event.tick,
+        wires = wires,
+      })
+    end
   end
 
   local function built(event)
@@ -913,6 +976,13 @@ function M.register(loaders, snap)
       defines.events.on_space_platform_pre_mined,
     }) do
       script.on_event(event, pre_mined, mine_filters)
+    end
+    for _, event in ipairs({
+      defines.events.on_robot_mined_entity,
+      defines.events.on_space_platform_mined_entity,
+      defines.events.script_raised_destroy,
+    }) do
+      script.on_event(event, upgrading, mine_filters)
     end
   end
   for _, event in ipairs({
