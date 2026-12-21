@@ -1,0 +1,2 @@
+  Features:
+    - Connect red and green wires to both transport tube loaders. Upgrades and downgrades keep wires and circuit settings, including swaps with circuit-capable Miniloader (Redux) tiers.

@@ -32,13 +32,37 @@ local function assembly(main)
   return belt, hands
 end
 
-local function controlled(belt, hands)
-  local control = hands[1].get_control_behavior()
+-- Redux disables wires and controls on its optional Chute.
+local function incompatible_circuit(target, belt)
+  if not (target and target.nerf_mode) then
+    return false
+  end
+  local control = belt.get_control_behavior()
   if
-    control and (control.circuit_enable_disable or control.circuit_set_filters or control.connect_to_logistic_network)
+    control
+    and (
+      control.circuit_enable_disable
+      or control.circuit_set_filters
+      or control.circuit_read_transfers
+      or control.connect_to_logistic_network
+    )
   then
     return true
   end
+  for _, connector in pairs(belt.get_wire_connectors(false)) do
+    if connector.connection_count > 0 then
+      return true
+    end
+  end
+  return false
+end
+
+local function add_wire(swap, wire)
+  swap.wires = swap.wires or {}
+  swap.wires[#swap.wires + 1] = wire
+end
+
+local function save_wires(swap, belt, hands)
   local members = { [belt.unit_number] = belt }
   for _, hand in ipairs(hands) do
     members[hand.unit_number] = hand
@@ -46,13 +70,56 @@ local function controlled(belt, hands)
   for _, part in pairs(members) do
     for _, connector in pairs(part.get_wire_connectors(false)) do
       for _, connection in ipairs(connector.connections) do
-        if not members[connection.target.owner.unit_number] then
-          return true
+        local target = connection.target
+        local other = target.owner
+        if not members[other.unit_number] then
+          local wire = {
+            id = connector.wire_connector_id,
+            other = other,
+            other_id = target.wire_connector_id,
+            origin = connection.origin,
+          }
+          add_wire(swap, wire)
+          -- Both ends can be mined before either robot delivers a replacement.
+          -- Share the wire so the first new endpoint is available to the second.
+          local peer = storage.loader_swaps and storage.loader_swaps[position_key(other.surface, other.position)]
+          if peer and peer.old == other and peer.awaiting_mining then
+            add_wire(peer, wire)
+          end
         end
       end
     end
   end
-  return false
+end
+
+local function restore_circuit(swap, belt, hands)
+  local main = hands and hands[1] or belt
+  for _, wire in ipairs(swap.wires or {}) do
+    if wire.other.valid then
+      local target = wire.other.get_wire_connector(wire.other_id, true)
+      main.get_wire_connector(wire.id, true).connect_to(target, false, wire.origin)
+    else
+      wire.other = main
+    end
+  end
+  if not swap.control then
+    return
+  end
+  local control = belt.get_or_create_control_behavior()
+  if main == belt then
+    for key, value in pairs(swap.control) do
+      control[key] = value
+    end
+  end
+  -- Redux distributes its configuration to the whole assembly, except for
+  -- Factorio's red/green network selections.
+  control.input_networks = swap.input_networks
+  control.output_networks = swap.output_networks
+  for _, hand in ipairs(hands or {}) do
+    local inserter = hand.get_or_create_control_behavior()
+    inserter.input_networks = swap.input_networks
+    inserter.output_networks = swap.output_networks
+  end
 end
 
 local function take_cargo(belt, hands)
@@ -208,10 +275,6 @@ local function remember(key, swap)
   end
 end
 
-local function redux_direction(swap)
-  return swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
-end
-
 -- Redux reads filters from the main inserter when it creates the rest of the assembly.
 local function set_redux_filters(inserter, swap)
   if inserter.filter_slot_count == 0 then
@@ -226,9 +289,32 @@ local function set_redux_filters(inserter, swap)
   end
 end
 
+local function redux_config(swap)
+  local config = table.deepcopy(swap.control or {})
+  config.read_transfers = config.circuit_read_transfers
+  config.circuit_read_transfers = nil
+  config.direction = swap.mode == "input" and (swap.direction + 8) % 16 or swap.direction
+  config.loader_type = swap.mode
+  return config
+end
+
 local function sync_settings(swap, belt)
   swap.direction, swap.mode = belt.direction, belt.loader_type
   -- The Redux settings window edits the internal loader.
+  local control = belt.get_control_behavior()
+  swap.control = control
+    and {
+      circuit_enable_disable = control.circuit_enable_disable,
+      circuit_condition = control.circuit_condition,
+      circuit_set_filters = control.circuit_set_filters,
+      circuit_read_transfers = control.circuit_read_transfers,
+      connect_to_logistic_network = control.connect_to_logistic_network,
+      logistic_condition = control.logistic_condition,
+    }
+  if control then
+    swap.input_networks = control.input_networks
+    swap.output_networks = control.output_networks
+  end
   swap.filters = {}
   for i = 1, belt.filter_slot_count do
     swap.filters[i] = belt.get_filter(i)
@@ -242,12 +328,12 @@ local function sync_settings(swap, belt)
   end
 
   local ghost = swap.ghost
-  if not (ghost and ghost.valid) then
+  if not (ghost and ghost.valid) or swap.remote_cursor then
     return
   end
   local tags = ghost.tags or {}
   tags.no_snapping = "true"
-  tags.ml_config = { direction = redux_direction(swap), loader_type = swap.mode }
+  tags.ml_config = redux_config(swap)
   ghost.tags = tags
   set_redux_filters(ghost, swap)
 end
@@ -489,7 +575,7 @@ function M.register(loaders, snap)
     local swap = new_swap(old, belt, result.name, quality.name, event.tick)
     -- An unrelated cursor helper can collide with the visible inserter alone.
     -- Block its fast replacement before Redux destroys the loaded hidden parts.
-    local protected = not unsupported and #hands > 0 and controlled(belt, hands)
+    local protected = incompatible_circuit(registry[result.name], belt)
     if unsupported or protected or (placers[result.name] == old.name and old.quality == quality) then
       if protected then
         p.create_local_flying_text({ position = pos, text = { "yi-engines-message.miniloader-controlled" } })
@@ -501,8 +587,14 @@ function M.register(loaders, snap)
     end
     swap.lab = lab
     if p.controller_type == defines.controllers.remote and not swap.lab then
+      if registry[old.name] or registry[result.name] then
+        swap.remote_cursor = true
+        remember(key, swap)
+      end
       return
     end
+    -- Fast replacement disconnects wires before the player pre-mining event.
+    save_wires(swap, belt, hands)
     if swap.lab then
       swap.player_index = event.player_index
       swap.cargo = take_cargo(belt, hands)
@@ -525,6 +617,7 @@ function M.register(loaders, snap)
             swap.awaiting_mining = nil
             -- Settings may have changed while the construction order was waiting.
             sync_settings(swap, belt)
+            save_wires(swap, belt, hands)
           end
           swap.cargo = take_cargo(belt, hands)
         end
@@ -567,6 +660,12 @@ function M.register(loaders, snap)
     end
     swap = new_swap(old, belt, target.name, quality and quality.name, event.tick)
     swap.ghost = ghost
+    local tags = ghost and ghost.tags or {}
+    if tags.ml_config or (ghost and loaders[target.name] and not tags[cursor_order_tag]) then
+      -- Explicit blueprint controls take precedence over the old loader.
+      swap.control = nil
+    end
+    save_wires(swap, belt, hands)
     swap.cargo = take_cargo(belt, hands)
     remember(key, swap)
   end
@@ -614,6 +713,13 @@ function M.register(loaders, snap)
         if not swap.old.valid and entity.valid then
           entity.silent_revive({ raise_revive = true })
         end
+      elseif swap and swap.remote_cursor and swap.old.valid and not swap.ghost then
+        -- Keep remote cursor orders paired just like planner orders. Two connected
+        -- loaders may both be gone by the time either replacement arrives.
+        forget(key)
+        swap.ghost = entity
+        swap.awaiting_mining = true
+        remember(key, swap)
       elseif placers[name] then
         -- Construction orders and blueprints use the real loader prototype.
         -- Only the initial cursor placement needs the Redux collision mask.
@@ -656,7 +762,7 @@ function M.register(loaders, snap)
       swap = nil
     end
     local native = placers[name]
-    local belt
+    local belt, hands
     local from_redux = swap and swap.old ~= swap.belt
     -- A sandbox can revive the proxy within the player's build without passing
     -- the player to script_raised_revive. Record the finished entity for that undo.
@@ -726,30 +832,26 @@ function M.register(loaders, snap)
         snap(belt)
       end
     elseif swap then
-      belt = assembly(entity)
+      belt, hands = assembly(entity)
       -- A Redux blueprint has already applied its explicit orientation, filters and controls.
       local configured = event.tags and event.tags.ml_config
       local filtered = swap.filters and (swap.filter_mode ~= "none" or next(swap.filters))
       if
         belt
         and not configured
-        and (filtered or belt.loader_type ~= swap.mode or belt.direction ~= swap.direction)
+        and (swap.control or filtered or belt.loader_type ~= swap.mode or belt.direction ~= swap.direction)
       then
         -- Apply Redux's blueprint tags so its inserter vectors and operating
         -- mode agree with the original belt, even for a perpendicular cursor.
-        local direction = redux_direction(swap)
-        local config = {
-          loader_type = swap.mode,
-          direction = direction,
-          turbo_mode = belt.name ~= name .. "-l",
-          lane_filter = belt.name == name .. "-turbo-lf-l",
-        }
+        local config = redux_config(swap)
+        config.turbo_mode = belt.name ~= name .. "-l"
+        config.lane_filter = belt.name == name .. "-turbo-lf-l"
         local replacement = entity.surface.create_entity({
           name = name,
           position = entity.position,
           force = entity.force,
           quality = entity.quality,
-          direction = direction,
+          direction = config.direction,
           player = player_index,
           create_build_effect_smoke = false,
         })
@@ -762,17 +864,21 @@ function M.register(loaders, snap)
           forget(key)
           entity.destroy({ raise_destroy = true })
           script.raise_script_revive({ entity = replacement, tags = { ml_config = config, no_snapping = "true" } })
-          local restored = replacement.valid and assembly(replacement)
-          if restored then
-            put_cargo(swap.cargo, restored, false)
-          else
-            remember(key, swap)
+          if replacement.valid then
+            local restored, parts = assembly(replacement)
+            if restored then
+              restore_circuit(swap, restored, parts)
+              put_cargo(swap.cargo, restored, false)
+              return
+            end
           end
+          remember(key, swap)
           return
         end
       end
     end
     if swap and belt then
+      restore_circuit(swap, belt, hands)
       put_cargo(swap.cargo, belt, false)
       forget(key)
     end
@@ -838,10 +944,14 @@ function M.register(loaders, snap)
       if not entity.cancel_upgrade(force, player) or swap then
         return
       end
-      local belt, hands = assembly(entity)
+      local belt = assembly(entity)
       -- The planner records its own undo item after this event. Start a new
       -- item here so the removal and ghost never join an unrelated build.
-      if not belt or (#hands > 0 and controlled(belt, hands)) or not entity.order_deconstruction(force, player, 0) then
+      if
+        not belt
+        or incompatible_circuit(registry[replacement], belt)
+        or not entity.order_deconstruction(force, player, 0)
+      then
         return
       end
       local ghost = entity.surface.create_entity({
