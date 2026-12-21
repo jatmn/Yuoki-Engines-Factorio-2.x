@@ -297,7 +297,61 @@ local function check_robots(player, tick)
   end
 end
 
+-- The earlier round trips have used all the Redux items by tick 1500.
+local function check_delayed_orders(player, tick)
+  local surface = player.surface
+  local source, peer, late = { 1.5, -0.5 }, { 5.5, -0.5 }, { -3.5, 0.5 }
+  local staggered = { 6.5, 1.5 }
+  local express = "hps__ml-express-miniloader"
+  local fast = "hps__ml-fast-miniloader"
+  local chute = "hps__ml-chute-miniloader"
+  local chest = surface.find_entity("storage-chest", { 0.5, 1.5 })
+  local function build(pos)
+    return assert(surface.create_entity({ name = orange, position = pos, force = player.force }))
+  end
+  if tick == 1500 then
+    local loader = build(source)
+    connect(loader, build(peer), green_wire)
+    connect(loader, build(staggered), red_wire)
+    plan_replacement(player, loader, fast)
+    if prototypes.entity[chute] then
+      local wired = build(late)
+      plan_replacement(player, wired, chute)
+      connect(wired, chest, red_wire)
+      wired.get_transport_line(1).force_insert_at(0.25, { name = "stone" })
+      chest.insert({ name = chute, count = 1 })
+    end
+  elseif tick == 1800 then
+    if prototypes.entity[chute] then
+      local wired = assert(surface.find_entity(orange, late), "Chute replaced a newly wired loader")
+      assert(not wired.to_be_deconstructed() and not surface.find_entity("entity-ghost", late))
+      check_wire(wired, chest, red_wire)
+      assert(wired.get_transport_line(1).get_item_count("stone") == 1)
+    end
+    assert(not surface.find_entity(orange, source) and surface.find_entity("entity-ghost", source))
+    order(player, surface.find_entity(orange, peer), green)
+    chest.insert({ name = green, count = 1 })
+    local second = assert(surface.find_entity(orange, staggered))
+    plan_replacement(player, second, express)
+    connect(second, chest, green_wire)
+    chest.insert({ name = express, count = 1 })
+  elseif tick == 2100 then
+    assert(surface.find_entity(green, peer) and surface.find_entity("entity-ghost", source))
+    check_wire(assert(surface.find_entity(express, staggered)), chest, green_wire)
+    chest.insert({ name = fast, count = 1 })
+  elseif tick == 2400 then
+    local first = assert(surface.find_entity(fast, source))
+    check_wire(first, assert(surface.find_entity(green, peer)), green_wire)
+    check_wire(first, assert(surface.find_entity(express, staggered)), red_wire)
+  end
+end
+
 script.on_event(defines.events.on_tick, function(event)
+  if event.tick == 1500 or event.tick == 1800 or event.tick == 2100 or event.tick == 2400 then
+    if script.active_mods["miniloader-redux"] then
+      check_delayed_orders(game.get_player(1), event.tick)
+    end
+  end
   if event.tick ~= 3 and event.tick ~= 500 and event.tick ~= 1200 and event.tick ~= 2400 then
     return
   end
