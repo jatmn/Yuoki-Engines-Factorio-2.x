@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Keep wires connected when one loader changes tier while robots wait for another loader. Cancel a queued Chute replacement if the original loader gains wires or controls.
