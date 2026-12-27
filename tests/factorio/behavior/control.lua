@@ -70,6 +70,22 @@ script.on_init(function()
     )
   end
 
+  local factory = surface.create_entity({ name = "ye_fassembly_sp", position = { -20, 0 }, force = "player" })
+  local chest = surface.create_entity({ name = "requester-chest", position = { -25, 0 }, force = "player" })
+  local function paste(recipe)
+    factory.set_recipe(recipe)
+    chest.copy_settings(factory)
+    local requests = {}
+    for _, filter in pairs(chest.get_logistic_sections().get_section(1).filters) do
+      requests[filter.value.name] = filter.min
+    end
+    return requests
+  end
+
+  local requests = paste("y-winding")
+  check(requests["iron-plate"] == 10 and requests["copper-cable"] == 70, "P3 requests one second of windings")
+  check(paste("iron-gear-wheel")["iron-plate"] == 600, "P3 preserves vanilla requests")
+
   local overhaul = settings.startup["j_fatmice_behaviour"].value
   check(game.forces.player.recipes["y-rmvpol"].enabled == not overhaul, "Fatmice recipe availability follows setting")
   if overhaul then
