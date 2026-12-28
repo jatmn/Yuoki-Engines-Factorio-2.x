@@ -93,6 +93,15 @@ quality, and exact rare item counts. The negative control must fail on the
 baseline package. These are actual 2.1.24 saves seeded with historical names,
 not native saves produced by an older Factorio executable.
 
+## Transport tube loader placement
+
+With Space Age enabled, copy `loader-placement/control.lua` to
+`WRITE_DATA/scenarios/loader-placement/control.lua`. Run with and without
+Miniloader (Redux) using `--test-scenario loader-placement --test-ticks 121`.
+Expect `LOADER_PLACEMENT: passed`. The platform hub must feed four belts after
+a fresh ghost build, two ghost turns and manual rotation. Existing loaders
+must keep their filters, cargo and wires.
+
 ## Transport tube loader upgrades
 
 Copy `loader-upgrades/control.lua` to `WRITE_DATA/scenarios/loader-upgrades/control.lua`.

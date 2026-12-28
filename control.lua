@@ -25,11 +25,14 @@ local function set_loader_state(entity, loader_type, direction)
   entity.update_connections()
 end
 
-local function snap_transport_tube_loader(entity)
+local function snap_transport_tube_loader(entity, cursor_direction)
   if not (entity and entity.valid and LOADER_NAMES[entity.name]) then
     return
   end
 
+  if cursor_direction then
+    set_loader_state(entity, "output", cursor_direction)
+  end
   local orig_dir = entity.direction
   local orig_type = entity.loader_type
   if not OPPOSITE_DIR[orig_dir] then
