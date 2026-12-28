@@ -1,4 +1,4 @@
--- luacheck: globals script game storage
+-- luacheck: globals script game storage helpers
 local green = "ye_tranport_tube_green_loader"
 local orange = "ye_tranport_tube_orange_loader"
 local north, south = defines.direction.north, defines.direction.south
@@ -11,12 +11,13 @@ local function place_loaders(player)
   local hub, surface = platform.hub, platform.surface
   local y = math.floor(hub.bounding_box.left_top.y) - 0.5
   player.set_controller({ type = defines.controllers.remote, surface = surface, position = hub.position })
-  hub.insert({ name = green, count = 1 })
+  local replay = helpers.compare_versions(script.active_mods.base, "2.1.28") >= 0
+  local undo = player.undo_redo_stack
+  hub.insert({ name = green, count = replay and 2 or 1 })
   hub.insert({ name = "iron-plate", count = 400 })
-  player.cursor_ghost = { name = green }
   storage.belts = {}
-  for i, name in ipairs({ green, green, green, orange }) do
-    local x = hub.position.x + 2 * i - 5.5
+  for i, name in ipairs({ green, green, green, orange, replay and green or nil }) do
+    local x = hub.position.x + i - 3.5
     local pos = { x, y }
     surface.set_tiles({
       { position = pos, name = "space-platform-foundation" },
@@ -26,8 +27,14 @@ local function place_loaders(player)
       surface.create_entity({ name = "transport-belt", position = { x, y - 1 }, direction = north, force = force })
     )
     storage.belts[i] = belt
-    if i == 1 then
+    if i == 1 or i == 5 then
+      player.cursor_ghost = { name = green }
       player.build_from_cursor({ position = pos, direction = south })
+      if i == 5 then
+        -- The restored order must still align when the platform builds it.
+        assert(undo.undo() and not surface.find_entity("entity-ghost", pos))
+        assert(undo.redo() and surface.find_entity("entity-ghost", pos))
+      end
     else
       -- The arrow points north but the loader's machine side faces the belt.
       local loader =
@@ -57,6 +64,19 @@ local function place_loaders(player)
       if i == 4 then
         assert(loader.rotate({ by_player = player }))
         assert(loader.loader_type == "input" and loader.direction == south, "Connected loader must still reverse")
+        -- A stamp is allowed to point the machine side away from the hub.
+        player.cursor_stack.set_stack({ name = "blueprint" })
+        player.cursor_stack.set_blueprint_entities({
+          { entity_number = 1, name = name, position = { 0, 0 }, direction = north, type = "input" },
+        })
+        player.build_from_cursor({ position = pos, build_mode = defines.build_mode.superforced })
+        player.clear_cursor()
+        assert(loader.loader_type == "input" and loader.direction == north, "Stamp lost its input mode")
+        if replay then
+          assert(undo.undo() and loader.loader_type == "input" and loader.direction == south)
+          assert(undo.redo())
+          assert(loader.loader_type == "input" and loader.direction == north, "Redo lost the blueprint mode")
+        end
         assert(loader.rotate({ by_player = player }))
       end
     end

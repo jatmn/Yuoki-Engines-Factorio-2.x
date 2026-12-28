@@ -100,7 +100,9 @@ With Space Age enabled, copy `loader-placement/control.lua` to
 Miniloader (Redux) using `--test-scenario loader-placement --test-ticks 121`.
 Expect `LOADER_PLACEMENT: passed`. The platform hub must feed four belts after
 a fresh ghost build, two ghost turns and manual rotation. Existing loaders
-must keep their filters, cargo and wires.
+must keep their filters, cargo and wires. A super-forced blueprint must keep
+its input mode. On Factorio 2.1.28 or newer, the scenario also undoes and
+redoes the stamp and checks a fifth belt fed by a redone ghost placement.
 
 ## Transport tube loader upgrades
 

@@ -631,9 +631,31 @@ function M.register(loaders, snap)
   end
   script.on_event(defines.events.on_pre_build, pre_build)
 
+  -- Undo and redo report their actions after the individual rotations and
+  -- ghost builds. Match only entities from those events in the same tick.
+  local recent = {}
+  local function remember_action(event, entity, order_id)
+    if recent.tick ~= event.tick then
+      recent = { tick = event.tick }
+    end
+    recent[position_key(entity.surface, entity.position)] = {
+      player = event.player_index,
+      entity = entity,
+      order_id = order_id,
+      direction = entity.direction,
+      mode = entity.loader_type,
+    }
+  end
+
   script.on_event(defines.events.on_player_rotated_entity, function(event)
     local loader = event.entity
     if not (loader.valid and loaders[loader.name]) then
+      return
+    end
+    if recent.tick == event.tick then
+      recent[position_key(loader.surface, loader.position)] = nil
+    end
+    if game.get_player(event.player_index).is_cursor_blueprint() then
       return
     end
     -- The native cursor can turn a loader without creating a ghost. Normal
@@ -644,6 +666,7 @@ function M.register(loaders, snap)
       cursor_placements[event.player_index] = nil
       snap(loader, loader.direction)
     elseif not loader.loader_container then
+      remember_action(event, loader)
       snap(loader)
     end
   end)
@@ -767,6 +790,39 @@ function M.register(loaders, snap)
     order.tags = tags
   end
 
+  script.on_event({ defines.events.on_undo_applied, defines.events.on_redo_applied }, function(event)
+    if recent.tick ~= event.tick then
+      return
+    end
+    for _, action in ipairs(event.actions) do
+      if (action.type == "rotated-entity" or action.type == "removed-entity") and loaders[action.target.name] then
+        local surface = action.surface_index and game.get_surface(action.surface_index)
+        local key = surface and position_key(surface, action.target.position)
+        local change = recent[key]
+        if change and change.player == event.player_index and change.entity.valid then
+          local entity = change.entity
+          if action.type == "rotated-entity" and entity.name == action.target.name then
+            -- Replaying a stamp can rotate the loader with an empty cursor.
+            entity.loader_type = change.mode
+            entity.direction = change.direction
+            entity.update_connections()
+          elseif
+            action.type == "removed-entity"
+            and change.order_id
+            and action.tags
+            and action.tags[cursor_order_tag] == change.order_id
+            and entity.ghost_name == action.target.name
+          then
+            -- The restored ghost has a new unit number. A failed redo can
+            -- report the same position without creating a ghost at all.
+            track_cursor_order(entity, key)
+          end
+        end
+      end
+    end
+    recent = {}
+  end)
+
   local function built(event)
     local entity = event.entity
     if not (entity and entity.valid) then
@@ -803,6 +859,9 @@ function M.register(loaders, snap)
         -- Scripted blueprint copies can carry the source ghost's tags.
         local tags = entity.tags
         if tags and tags[cursor_order_tag] and tags[cursor_order_tag] ~= entity.unit_number then
+          if event.name == defines.events.on_built_entity then
+            remember_action(event, entity, tags[cursor_order_tag])
+          end
           tags[cursor_order_tag] = nil
           entity.tags = tags
         end
