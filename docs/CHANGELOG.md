@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.4.0...v1.4.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **loader:** connect transport tube ghosts and realign disconnected loaders ([#47](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/47)) ([d7416e1](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/d7416e174b0bf6c23695407f7da33109fb119e5c))
+* request one second of ingredients when pasting Engines recipes ([#45](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/issues/45)) ([d501ae0](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/commit/d501ae0e6860c517669cebafeec4831485f01c66))
+
 ## [1.4.0](https://github.com/jatmn/Yuoki-Engines-Factorio-2.x/compare/v1.3.6...v1.4.0) (2026-12-21)
 
 
