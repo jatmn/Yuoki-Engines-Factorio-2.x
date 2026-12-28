@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.4.1
+Date: 2026-12-27
+  Bugfixes:
+    - Transport tube loaders now connect to machines and belts when built from ghosts. Rotate a disconnected loader or place the same loader ghost over it to realign it without cutting and pasting.
+    - Pasting a Yuoki Engines recipe into a requester chest now requests one second of ingredients, with enough for at least one craft.
+---------------------------------------------------------------------------------------------------
 Version: 1.4.0
 Date: 2026-12-20
   Features:
