@@ -795,13 +795,14 @@ function M.register(loaders, snap)
       return
     end
     for _, action in ipairs(event.actions) do
-      if (action.type == "rotated-entity" or action.type == "removed-entity") and loaders[action.target.name] then
+      local target = action.target
+      if (action.type == "rotated-entity" or action.type == "removed-entity") and target and loaders[target.name] then
         local surface = action.surface_index and game.get_surface(action.surface_index)
-        local key = surface and position_key(surface, action.target.position)
+        local key = surface and position_key(surface, target.position)
         local change = recent[key]
         if change and change.player == event.player_index and change.entity.valid then
           local entity = change.entity
-          if action.type == "rotated-entity" and entity.name == action.target.name then
+          if action.type == "rotated-entity" and entity.name == target.name then
             -- Replaying a stamp can rotate the loader with an empty cursor.
             entity.loader_type = change.mode
             entity.direction = change.direction
@@ -811,7 +812,7 @@ function M.register(loaders, snap)
             and change.order_id
             and action.tags
             and action.tags[cursor_order_tag] == change.order_id
-            and entity.ghost_name == action.target.name
+            and entity.ghost_name == target.name
           then
             -- The restored ghost has a new unit number. A failed redo can
             -- report the same position without creating a ghost at all.
