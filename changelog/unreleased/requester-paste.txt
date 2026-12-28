@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Pasting a Yuoki Engines recipe into a requester chest now requests one second of ingredients, with enough for at least one craft.

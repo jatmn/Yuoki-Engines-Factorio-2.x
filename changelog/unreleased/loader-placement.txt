@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Transport tube loaders now connect to machines and belts when built from ghosts. Rotate a disconnected loader or place the same loader ghost over it to realign it without cutting and pasting.
