@@ -530,12 +530,12 @@ function M.register(loaders, snap)
     end)
   end
 
-  local lab_cursor_placements = {}
+  local cursor_placements = {}
   local function pre_build(event)
     local p = game.get_player(event.player_index)
-    lab_cursor_placements[p.index] = nil
+    cursor_placements[p.index] = nil
     -- Script-created blueprints can bypass the player capture events.
-    if event.build_mode == defines.build_mode.superforced and p.is_cursor_blueprint() then
+    if registered and event.build_mode == defines.build_mode.superforced and p.is_cursor_blueprint() then
       local automatic = settings.global["bpsb-god-building"]
       if automatic and automatic.value and p.surface.name:match("^bpsb%-lab%-[pf]%-") then
         prepare_blueprint(cursor_blueprint(p), p)
@@ -548,7 +548,11 @@ function M.register(loaders, snap)
     if not result or result.fast_replaceable_group ~= "loader" then
       return
     end
-    local unsupported = not placers[result.name] and not registry[result.name]
+    local native = loaders[result.name]
+    if not native and not registered then
+      return
+    end
+    local unsupported = not native and not placers[result.name] and not registry[result.name]
     local surface = p.surface
     local pos = { x = math.floor(event.position.x) + 0.5, y = math.floor(event.position.y) + 0.5 }
     local key = position_key(surface, pos)
@@ -573,22 +577,34 @@ function M.register(loaders, snap)
         break
       end
     end
+    local quality = cursor and cursor.valid_for_read and cursor.quality or p.cursor_ghost.quality
+    local same = old and old.name == (native and result.name or placers[result.name]) and old.quality == quality
+    local turn = same
+      and p.cursor_ghost
+      and old.minable
+      and old.rotatable
+      and not old.to_be_deconstructed()
+      and not old.to_be_upgraded()
+    if turn and lab then
+      -- Automatic sandboxes can demolish the original before the ghost event.
+      -- Turn it now and keep the duplicate-placement lock below.
+      snap(old, event.direction)
+    elseif native or turn or (lab and placers[result.name] and not (old and old.minable)) then
+      cursor_placements[p.index] = { tick = event.tick, key = key, target = result.name, turn = turn and old }
+      return
+    end
     if not old or not old.minable or old.prototype.fast_replaceable_group ~= result.fast_replaceable_group then
-      if lab and placers[result.name] then
-        lab_cursor_placements[p.index] = { tick = event.tick, key = key, target = result.name }
-      end
       return
     end
     local belt, hands = assembly(old)
     if not belt then
       return
     end
-    local quality = cursor and cursor.valid_for_read and cursor.quality or p.cursor_ghost.quality
     local swap = new_swap(old, belt, result.name, quality.name, event.tick)
     -- An unrelated cursor helper can collide with the visible inserter alone.
     -- Block its fast replacement before Redux destroys the loaded hidden parts.
     local protected = incompatible_circuit(registry[result.name], belt)
-    if unsupported or protected or (placers[result.name] == old.name and old.quality == quality) then
+    if unsupported or protected or same then
       if protected then
         p.create_local_flying_text({ position = pos, text = { "yi-engines-message.miniloader-controlled" } })
       end
@@ -613,9 +629,47 @@ function M.register(loaders, snap)
     end
     remember(key, swap)
   end
-  if next(registry) then
-    script.on_event(defines.events.on_pre_build, pre_build)
+  script.on_event(defines.events.on_pre_build, pre_build)
+
+  -- Undo and redo report their actions after the individual rotations and
+  -- ghost builds. Match only entities from those events in the same tick.
+  local recent = {}
+  local function remember_action(event, entity, order_id)
+    if recent.tick ~= event.tick then
+      recent = { tick = event.tick }
+    end
+    recent[position_key(entity.surface, entity.position)] = {
+      player = event.player_index,
+      entity = entity,
+      order_id = order_id,
+      direction = entity.direction,
+      mode = entity.loader_type,
+    }
   end
+
+  script.on_event(defines.events.on_player_rotated_entity, function(event)
+    local loader = event.entity
+    if not (loader.valid and loaders[loader.name]) then
+      return
+    end
+    if recent.tick == event.tick then
+      recent[position_key(loader.surface, loader.position)] = nil
+    end
+    if game.get_player(event.player_index).is_cursor_blueprint() then
+      return
+    end
+    -- The native cursor can turn a loader without creating a ghost. Normal
+    -- rotation reverses flow and should keep a connected machine on its side.
+    local cursor = cursor_placements[event.player_index]
+    loader.update_connections()
+    if cursor and cursor.tick == event.tick and cursor.turn == loader then
+      cursor_placements[event.player_index] = nil
+      snap(loader, loader.direction)
+    elseif not loader.loader_container then
+      remember_action(event, loader)
+      snap(loader)
+    end
+  end)
 
   -- A player can wire the loader after ordering a Chute. Cancel before
   -- mining takes any cargo, whether the ghost came from a planner or blueprint.
@@ -726,19 +780,89 @@ function M.register(loaders, snap)
     end
   end
 
+  local function track_cursor_order(order, key)
+    script.register_on_object_destroyed(order)
+    local id = order.unit_number
+    storage.loader_cursor_orders = storage.loader_cursor_orders or {}
+    storage.loader_cursor_orders[id] = key
+    local tags = order.tags or {}
+    tags[cursor_order_tag] = id
+    order.tags = tags
+  end
+
+  script.on_event({ defines.events.on_undo_applied, defines.events.on_redo_applied }, function(event)
+    if recent.tick ~= event.tick then
+      return
+    end
+    for _, action in ipairs(event.actions) do
+      local target = action.target
+      if (action.type == "rotated-entity" or action.type == "removed-entity") and target and loaders[target.name] then
+        local surface = action.surface_index and game.get_surface(action.surface_index)
+        local key = surface and position_key(surface, target.position)
+        local change = recent[key]
+        if change and change.player == event.player_index and change.entity.valid then
+          local entity = change.entity
+          if action.type == "rotated-entity" and entity.name == target.name then
+            -- Replaying a stamp can rotate the loader with an empty cursor.
+            entity.loader_type = change.mode
+            entity.direction = change.direction
+            entity.update_connections()
+          elseif
+            action.type == "removed-entity"
+            and change.order_id
+            and action.tags
+            and action.tags[cursor_order_tag] == change.order_id
+            and entity.ghost_name == target.name
+          then
+            -- The restored ghost has a new unit number. A failed redo can
+            -- report the same position without creating a ghost at all.
+            track_cursor_order(entity, key)
+          end
+        end
+      end
+    end
+    recent = {}
+  end)
+
   local function built(event)
     local entity = event.entity
     if not (entity and entity.valid) then
       return
     end
-    local name = entity.name
     local ghost = entity.type == "entity-ghost"
+    local name = ghost and entity.ghost_name or entity.name
+    local key = position_key(entity.surface, entity.position)
+    -- A sandbox can revive a placement inside the build action without passing
+    -- the player. Match only the original cursor action, never a blueprint copy.
+    local revived_by = event.name == defines.events.script_raised_revive and entity.last_user
+    local index = event.player_index or (revived_by and revived_by.index)
+    local cursor = cursor_placements[index]
+    if cursor and cursor.tick == event.tick and cursor.key == key and cursor.target == name then
+      cursor_placements[index] = nil
+    else
+      cursor = nil
+    end
     if ghost then
-      name = entity.ghost_name
+      local old = cursor and cursor.turn
+      if old and old.valid then
+        -- A same-tier ghost can schedule demolition even for a simple turn.
+        local direction = entity.direction
+        entity.destroy()
+        old.cancel_deconstruction(old.force)
+        snap(old, direction)
+        return
+      end
       if loaders[name] then
+        if cursor then
+          track_cursor_order(entity, key)
+          return
+        end
         -- Scripted blueprint copies can carry the source ghost's tags.
         local tags = entity.tags
         if tags and tags[cursor_order_tag] and tags[cursor_order_tag] ~= entity.unit_number then
+          if event.name == defines.events.on_built_entity then
+            remember_action(event, entity, tags[cursor_order_tag])
+          end
           tags[cursor_order_tag] = nil
           entity.tags = tags
         end
@@ -746,7 +870,6 @@ function M.register(loaders, snap)
       end
     end
 
-    local key = position_key(entity.surface, entity.position)
     local swap = storage.loader_swaps and storage.loader_swaps[key]
     if
       swap
@@ -791,11 +914,7 @@ function M.register(loaders, snap)
         if order then
           -- A copied blueprint can carry ghost tags. Only the outstanding order
           -- at its original tile should snap when an actual loader is built.
-          script.register_on_object_destroyed(order)
-          local id = order.unit_number
-          storage.loader_cursor_orders = storage.loader_cursor_orders or {}
-          storage.loader_cursor_orders[id] = key
-          order.tags = { [cursor_order_tag] = id }
+          track_cursor_order(order, key)
           local source = order.surface.find_entities_filtered({
             position = order.position,
             force = order.force,
@@ -820,23 +939,9 @@ function M.register(loaders, snap)
     local native = placers[name]
     local belt, hands
     local from_redux = swap and swap.old ~= swap.belt
-    -- A sandbox can revive the proxy within the player's build without passing
-    -- the player to script_raised_revive. Record the finished entity for that undo.
-    local player_index = event.player_index or (swap and swap.player_index)
+    local player_index = event.player_index or (swap and swap.player_index) or (cursor and index)
     if native then
       local user = entity.last_user
-      local order = user and lab_cursor_placements[user.index]
-      if
-        not player_index
-        and event.name == defines.events.script_raised_revive
-        and order
-        and order.tick == event.tick
-        and order.key == key
-        and order.target == name
-      then
-        player_index = user.index
-        lab_cursor_placements[user.index] = nil
-      end
       -- Native tier changes follow the cursor and snap like ordinary Yuoki builds.
       local args = {
         name = native,
@@ -884,7 +989,7 @@ function M.register(loaders, snap)
         belt.loader_type = swap.mode
         belt.direction = swap.direction
         belt.update_connections()
-      elseif from_cursor or event.name == defines.events.on_built_entity then
+      elseif from_cursor or cursor or event.name == defines.events.on_built_entity then
         snap(belt)
       end
     elseif swap then
